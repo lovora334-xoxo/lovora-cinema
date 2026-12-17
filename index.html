@@ -99,9 +99,13 @@
   #hint.show{opacity:1}
 
   /* film + ending */
-  #film{position:fixed;inset:0;width:100%;height:100%;z-index:50;background:#000;
-    object-fit:contain;display:none}
-  #film.on{display:block}
+  #film{position:fixed;inset:0;width:100%;height:100%;opacity:.02;z-index:-1;
+    pointer-events:none;background:#000;object-fit:contain}
+  #filmSound{position:fixed;z-index:46;left:50%;transform:translateX(-50%);
+    bottom:calc(28px + env(safe-area-inset-bottom));padding:11px 20px;border-radius:999px;
+    background:rgba(42,7,16,.82);border:1px solid rgba(247,236,221,.3);color:var(--cream);
+    font-family:var(--ui-font);font-size:14px;backdrop-filter:blur(8px)}
+  #filmSound[hidden]{display:none}
   #ending{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;gap:18px;
     align-items:center;justify-content:center;text-align:center;padding:28px;
     background:radial-gradient(120% 90% at 50% 40%, #5E1122 0%, #2A0710 60%, #100308 100%)}
@@ -185,6 +189,7 @@
 </div>
 <div id="hint"></div>
 <video id="film" playsinline preload="auto" crossorigin="anonymous"></video>
+<button id="filmSound" hidden>الصوت مقفول · دوسي تشغّليه</button>
 <div id="ending">
   <p class="line" id="endingLine">A Little Love, Forever.</p>
   <p class="sig" id="endingSig">من آدم</p>
@@ -360,7 +365,9 @@ const Sound = {
 /* ===================== الرندرر والمشاهد ===================== */
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -474,6 +481,18 @@ function buildFacade(){
   canopyEdge.position.set(0, 7.9, 2.66); scene.add(canopyEdge);
   for(let i=0;i<=10;i++){ const x = -3.4 + 6.8*(i/10); addBulb(x, 7.82, 2.72, 0.8); }
 
+  /* هالة دافئة حول الماركيز */
+  (function marqueeGlow(){
+    const cv = makeCanvas(256,256), g2 = cv.getContext('2d');
+    const rg = g2.createRadialGradient(128,128,6,128,128,126);
+    rg.addColorStop(0,'rgba(255,214,160,.85)'); rg.addColorStop(.4,'rgba(255,180,140,.28)'); rg.addColorStop(1,'rgba(0,0,0,0)');
+    g2.fillStyle = rg; g2.fillRect(0,0,256,256);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv), color:0xFFC978,
+      transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending, toneMapped:false}));
+    sp.scale.set(11, 5.2, 1); sp.position.set(0, my, mz+0.5); scene.add(sp);
+    const gl = new THREE.PointLight(0xFFC07A, 22, 20, 2); gl.position.set(0, my, mz+1.4); scene.add(gl);
+  })();
+
   /* الباب والنور */
   const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.6, 6.0, 0.4),
     new THREE.MeshStandardMaterial({color:0x240610, roughness:0.9}));
@@ -554,7 +573,7 @@ function buildBooth(){
   opening.position.set(0, 2.15, -1.12); scene.add(opening);
 
   /* إطار خشب */
-  const frameMat = new THREE.MeshStandardMaterial({color:0xE9C58C, roughness:0.55, metalness:0.4});
+  const frameMat = new THREE.MeshStandardMaterial({color:0xD9B071, roughness:0.34, metalness:0.85});
   const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.5,0.22,0.3), frameMat); topBar.position.set(0,3.22,-1.05); scene.add(topBar);
   const botBar = new THREE.Mesh(new THREE.BoxGeometry(3.5,0.22,0.3), frameMat); botBar.position.set(0,1.12,-1.05); scene.add(botBar);
   [-1.75,1.75].forEach(x=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.3,0.3),frameMat); b.position.set(x,2.17,-1.05); scene.add(b); });
@@ -570,10 +589,10 @@ function buildBooth(){
 
   /* الكونتر */
   const counter = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 1.6),
-    new THREE.MeshStandardMaterial({color:0x4A0F1C, roughness:0.85}));
+    new THREE.MeshStandardMaterial({color:0x3A1A10, roughness:0.68, metalness:0.12}));
   counter.position.set(0, 0.52, 0.9); scene.add(counter);
   const counterTop = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.12, 1.9),
-    new THREE.MeshStandardMaterial({color:0xF7ECDD, roughness:0.5, metalness:0.08}));
+    new THREE.MeshStandardMaterial({color:0xC9A46E, roughness:0.42, metalness:0.65}));
   counterTop.position.set(0, 1.09, 0.9); scene.add(counterTop);
 
   /* لافتة تذاكر */
@@ -768,23 +787,73 @@ function buildHall(){
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 160);
   scene.background = new THREE.Color(0x0C0308);
 
-  const amb = new THREE.HemisphereLight(0x5A2233, 0x0A0206, 1.0); scene.add(amb);
+  const amb = new THREE.HemisphereLight(0x5A2233, 0x0A0206, 1.25); scene.add(amb);
   const keyLight = new THREE.PointLight(0xFFC48A, 34, 34, 2); keyLight.position.set(0, 7.5, 5); scene.add(keyLight);
   const wallLightL = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightL.position.set(-4.5, 3.4, 3); scene.add(wallLightL);
   const wallLightR = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightR.position.set(4.5, 3.4, 3); scene.add(wallLightR);
   const screenLight = new THREE.PointLight(0xFFE9C4, 26, 30, 2); screenLight.position.set(0, 3.0, -7.2); scene.add(screenLight);
+  const fillLight = new THREE.PointLight(0xFFD2A8, 14, 34, 2); fillLight.position.set(0, 6.4, 14.5); scene.add(fillLight);
+  /* إضاءة ناعمة من السقف بظلال خفيفة */
+  const ceilLight = new THREE.SpotLight(0xFFD9B0, 22, 40, 0.95, 0.65, 1.4);
+  ceilLight.position.set(0, 8.4, 4.0);
+  ceilLight.target.position.set(0, 0.2, -1.0);
+  ceilLight.castShadow = true;
+  ceilLight.shadow.mapSize.set(512, 512);
+  ceilLight.shadow.bias = -0.0016;
+  ceilLight.shadow.camera.near = 1; ceilLight.shadow.camera.far = 30;
+  scene.add(ceilLight); scene.add(ceilLight.target);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 34),
-    new THREE.MeshStandardMaterial({color:0x1E050B, roughness:0.95}));
-  floor.rotation.x = -Math.PI/2; scene.add(floor);
+    new THREE.MeshStandardMaterial({color:0x1E050B, roughness:0.62, metalness:0.18}));
+  floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+
+  /* لمعة الأرض من نور الشاشة */
+  const glowCv = makeCanvas(256,256), gc = glowCv.getContext('2d');
+  const gg = gc.createRadialGradient(128,128,4,128,128,126);
+  gg.addColorStop(0,'rgba(255,238,216,.9)'); gg.addColorStop(.45,'rgba(233,167,183,.30)'); gg.addColorStop(1,'rgba(0,0,0,0)');
+  gc.fillStyle = gg; gc.fillRect(0,0,256,256);
+  const glowTex = new THREE.CanvasTexture(glowCv);
+  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(13, 13),
+    new THREE.MeshBasicMaterial({map:glowTex, transparent:true, opacity:0.10, depthWrite:false,
+      blending:THREE.AdditiveBlending, toneMapped:false}));
+  floorGlow.rotation.x = -Math.PI/2; floorGlow.position.set(0, 0.02, -2.6); scene.add(floorGlow);
+
+  /* غبار في شعاع العرض */
+  const dustCv = makeCanvas(64,64), dc = dustCv.getContext('2d');
+  const dg = dc.createRadialGradient(32,32,0,32,32,32);
+  dg.addColorStop(0,'rgba(255,240,220,1)'); dg.addColorStop(.45,'rgba(255,230,200,.35)'); dg.addColorStop(1,'rgba(255,230,200,0)');
+  dc.fillStyle = dg; dc.fillRect(0,0,64,64);
+  const DUST_N = 110;
+  const dpos = new Float32Array(DUST_N*3), dseed = new Float32Array(DUST_N);
+  for(let i=0;i<DUST_N;i++){
+    dpos[i*3]   = (Math.random()-0.5)*7.2;
+    dpos[i*3+1] = 0.5 + Math.random()*5.6;
+    dpos[i*3+2] = -6.5 + Math.random()*12.5;
+    dseed[i] = Math.random()*Math.PI*2;
+  }
+  const dgeo = new THREE.BufferGeometry();
+  dgeo.setAttribute('position', new THREE.BufferAttribute(dpos,3));
+  const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({map:new THREE.CanvasTexture(dustCv),
+    size:0.075, transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending,
+    sizeAttenuation:true, color:0xFFE9C4}));
+  scene.add(dust);
+  HallAPI.dust = (dt, t)=>{
+    const a = dgeo.attributes.position.array;
+    for(let i=0;i<DUST_N;i++){
+      a[i*3+1] += dt*0.055;
+      a[i*3]   += Math.sin(t*0.6 + dseed[i])*dt*0.05;
+      if(a[i*3+1] > 6.2){ a[i*3+1] = 0.45; }
+    }
+    dgeo.attributes.position.needsUpdate = true;
+  };
 
   const wallMat = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
-  [-11, 11].forEach(x=>{
+  [-9.6, 9.6].forEach(x=>{
     const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 44), wallMat);
     w.position.set(x, 4.5, 0); scene.add(w);
   });
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 0.6), wallMat);
-  backWall.position.set(0, 4.5, 20); scene.add(backWall);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(19.8, 9, 0.6), wallMat);
+  backWall.position.set(0, 4.5, 19.5); scene.add(backWall);
 
   /* الشاشة */
   const screenCv = makeCanvas(1024, 576);
@@ -796,60 +865,107 @@ function buildHall(){
     new THREE.MeshStandardMaterial({color:0x12060A, roughness:0.9}));
   screenFrame.position.set(0, 3.0, -8.85); scene.add(screenFrame);
 
+  /* شاشة العرض: الفيلم بيتعرض على نفس شاشة القاعة */
+  HallAPI.filmOn = false;
+  HallAPI.drawFilm = ()=>{
+    const c = screenCv, x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+    if(film.readyState >= 2 && film.videoWidth){
+      const va = film.videoWidth / film.videoHeight, sa = c.width / c.height;
+      let w = c.width, h = c.height;
+      if(va > sa) h = c.width / va; else w = c.height * va;
+      x.drawImage(film, (c.width - w)/2, (c.height - h)/2, w, h);
+    }
+    screenTex.needsUpdate = true;
+  };
+  HallAPI.startFilm = ()=>{ HallAPI.filmOn = true; HallAPI.drawFilm(); };
+  HallAPI.stopFilm = ()=>{ HallAPI.filmOn = false; };
+
   const curtainMat = new THREE.MeshStandardMaterial({color:0x4A0F1C, roughness:1.0});
   [-1,1].forEach(s=>{
     const c = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.2, 0.3), curtainMat);
     c.position.set(s*7.2, 3.6, -8.4); scene.add(c);
   });
 
-  /* المقاعد */
-  const seatMat = new THREE.MeshStandardMaterial({color:0x6E1729, roughness:0.9});
-  const cushionMat = new THREE.MeshStandardMaterial({color:0x8A2036, roughness:0.85});
-  const seats = [], seatMeshes = [];
-  const ROWS = 4, COLS = 5;
+  /* المقاعد: قاعة كبيرة ٩ صفوف */
+  const SEAT_W = 1.04, ROW_DZ = 1.52, AISLE_W = 1.6;
+  const ROWS = 9, LEFT_N = 6, RIGHT_N = 7, COLS = LEFT_N + RIGHT_N, N = ROWS*COLS;
+  const xs = [];
+  for(let i=0;i<LEFT_N;i++)  xs.push(-(AISLE_W/2) - (LEFT_N - i - 0.5)*SEAT_W);
+  for(let i=0;i<RIGHT_N;i++) xs.push( (AISLE_W/2) + (i + 0.5)*SEAT_W);
+  const rowZ = r => 0.8 + r*ROW_DZ;
+
+  const velvetMat = new THREE.MeshPhysicalMaterial({color:0xFFFFFF, roughness:0.9,
+    sheen:0.85, sheenColor:new THREE.Color(0xE9A7B7), sheenRoughness:0.55});
+  const seatFrameMat = new THREE.MeshStandardMaterial({color:0x2A0A12, roughness:0.88});
+
+  const mkIM = (geo, mat, count, shadow)=>{
+    const im = new THREE.InstancedMesh(geo, mat, count);
+    im.castShadow = !!shadow; im.receiveShadow = true;
+    scene.add(im); return im;
+  };
+  const cushionIM = mkIM(new THREE.BoxGeometry(0.92, 0.22, 0.78), velvetMat, N, true);
+  const backIM    = mkIM(new THREE.BoxGeometry(0.92, 0.98, 0.16), velvetMat, N, true);
+  const baseIM    = mkIM(new THREE.BoxGeometry(0.86, 0.42, 0.7), seatFrameMat, N, false);
+  const armIM     = mkIM(new THREE.BoxGeometry(0.1, 0.12, 0.66), seatFrameMat, N*2, false);
+
+  const CUSH = new THREE.Color(0x8A2036), BACKC = new THREE.Color(0x6E1729);
+  const TAKEN = new THREE.Color(0x2A0710), SEL = new THREE.Color(0xF3BAC8);
+  const takenSet = new Set();
+  [[0,12],[1,2],[1,9],[2,6],[2,13],[3,11],[4,1],[4,7],[5,12],[6,4],[6,10],[7,3],[8,8],[3,2],[7,12]]
+    .forEach(([r,c])=>{ const i = r*COLS + (c-1); if(i>=0 && i<N) takenSet.add(i); });
+
+  const dummy = new THREE.Object3D();
+  const seats = [];
+  let ai = 0;
+  const laySeat = (seat, sel)=>{
+    const i = seat.i, x = seat.x, z = seat.z;
+    dummy.rotation.set(0,0,0);
+    dummy.scale.set(sel ? 1.05 : 1, sel ? 1.5 : 1, sel ? 1.05 : 1);
+    dummy.position.set(x, sel ? 0.49 : 0.45, z); dummy.updateMatrix();
+    cushionIM.setMatrixAt(i, dummy.matrix);
+    dummy.scale.set(1,1,1);
+    dummy.position.set(x, 0.79, z - 0.4); dummy.rotation.set(-0.08,0,0); dummy.updateMatrix();
+    backIM.setMatrixAt(i, dummy.matrix);
+    cushionIM.setColorAt(i, sel ? SEL : (seat.taken ? TAKEN : CUSH));
+    backIM.setColorAt(i, sel ? SEL : (seat.taken ? TAKEN : BACKC));
+    cushionIM.instanceMatrix.needsUpdate = true; backIM.instanceMatrix.needsUpdate = true;
+    cushionIM.instanceColor.needsUpdate = true; backIM.instanceColor.needsUpdate = true;
+  };
+
   for(let r=0;r<ROWS;r++){
     for(let c=0;c<COLS;c++){
-      const x = (c - (COLS-1)/2) * 1.15;
-      const z = 0.5 + r*2.1;
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.95, 0.16), seatMat);
-      back.position.set(0, 0.78, -0.4); back.rotation.x = -0.08; g.add(back);
-      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.78), cushionMat);
-      cushion.position.set(0, 0.45, -0.02); g.add(cushion);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.7), seatMat);
-      base.position.set(0, 0.2, -0.02); g.add(base);
-      [-0.5, 0.5].forEach(sx=>{
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.66), seatMat);
-        arm.position.set(sx, 0.56, -0.02); g.add(arm);
-      });
-      const idx = r*COLS + c;
-      const seatInfo = {group:g, cushion, back, id: String.fromCharCode(65+r) + (c+1), taken: idx === 12};
-      g.userData.seat = seatInfo;
-      cushion.userData.seat = seatInfo;
-      back.userData.seat = seatInfo;
-      if(seatInfo.taken){
-        cushion.material = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
-        back.material = cushion.material;
+      const i = r*COLS + c, x = xs[c], z = rowZ(r);
+      const seat = {i, x, z, id: String.fromCharCode(65+r) + (c+1), taken: takenSet.has(i),
+        pos: new THREE.Vector3(x, 0.5, z)};
+      seats.push(seat); laySeat(seat, false);
+      dummy.position.set(x, 0.21, z); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); dummy.updateMatrix();
+      baseIM.setMatrixAt(i, dummy.matrix);
+      for(const sgn of [-1,1]){
+        dummy.position.set(x + sgn*0.5, 0.57, z); dummy.updateMatrix();
+        armIM.setMatrixAt(ai++, dummy.matrix);
       }
-      seatMeshes.push(cushion, back);
-      seats.push(seatInfo);
-      scene.add(g);
     }
   }
+  baseIM.instanceMatrix.needsUpdate = true; armIM.instanceMatrix.needsUpdate = true;
 
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(16, 24),
-    new THREE.MeshStandardMaterial({color:0x3A0C18, roughness:1.0}));
-  rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.005, 0); scene.add(rug);
-  const aisle = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 30),
-    new THREE.MeshStandardMaterial({color:0x2E0812, roughness:1.0}));
-  aisle.rotation.x = -Math.PI/2; aisle.position.set(0, 0.012, 2); scene.add(aisle);
+  /* سجادة وممر */
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(16.5, 30),
+    new THREE.MeshStandardMaterial({color:0x3A0C18, roughness:0.8, metalness:0.1}));
+  rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.005, 2); rug.receiveShadow = true; scene.add(rug);
+  const aisle = new THREE.Mesh(new THREE.PlaneGeometry(AISLE_W, 26),
+    new THREE.MeshStandardMaterial({color:0x2E0812, roughness:0.55, metalness:0.2}));
+  aisle.rotation.x = -Math.PI/2; aisle.position.set(0, 0.014, 2); scene.add(aisle);
 
   let dimAmount = 0, dimTarget = 0;
-  HallAPI.dim = (cb)=>{ dimTarget = 1; setTimeout(()=>{ if(cb) cb(); }, 2300); };
+  HallAPI.dim = (cb)=>{
+    dimTarget = 0.72;
+    setTimeout(()=>{ if(HallAPI.showView) HallAPI.showView(); }, 350);
+    setTimeout(()=>{ if(cb) cb(); }, 2300);
+  };
   HallAPI.reset = ()=>{
     dimAmount = 0; dimTarget = 0; HallAPI.selected = null; HallAPI.sitting = false;
-    seats.forEach(s=>{ if(!s.taken) s.cushion.material = cushionMat; });
+    seats.forEach(s=>{ laySeat(s, false); });
     frameStage(stages.hall);
   };
   HallAPI.seats = seats;
@@ -876,46 +992,82 @@ function buildHall(){
   const update = (dt)=>{
     t += dt;
     dimAmount += (dimTarget - dimAmount) * Math.min(1, dt*1.1);
-    const k = 1 - dimAmount*0.94;
+    const k = 1 - dimAmount*0.9;
     amb.intensity = 1.0*k;
     keyLight.intensity = 34*k;
     wallLightL.intensity = 14*k;
     wallLightR.intensity = 14*k;
-    screenLight.intensity = 26*(0.4 + 0.6*k);
+    const flick = 1 + Math.sin(t*11.3)*0.035 + Math.sin(t*4.7)*0.02;
+    screenLight.intensity = 26*(0.4 + 0.6*k)*flick;
+    fillLight.intensity = 14*(0.55 + 0.45*k);
+    if(HallAPI.filmOn) HallAPI.drawFilm();
+    floorGlow.material.opacity = 0.045 + dimAmount*0.06 + (HallAPI.filmOn ? 0.045 : 0);
+    if(HallAPI.dust) HallAPI.dust(dt, t);
+    if(HallAPI.sitting && HallAPI.showBase){
+      const b = HallAPI.showBase;
+      camera.position.set(b.x + Math.sin(t*0.37)*0.045, b.y + Math.sin(t*0.53+0.7)*0.022, b.z + Math.sin(t*0.21)*0.03);
+      camera.lookAt(0, 2.7, -8.6);
+      camera.rotateZ(Math.sin(t*0.24)*0.0022);
+    }
     if(!HallAPI.sitting){
       const st = stages.hall;
       camera.position.y = st.base.y + Math.sin(t*0.5)*0.03;
       camera.lookAt(st.look[0], st.look[1], st.look[2]);
     }
   };
-  addStage('hall', scene, camera, update, {width:6.2, height:8.6, look:[0, 2.15, -2.5], camY:2.7});
+  addStage('hall', scene, camera, update, {width:8.5, height:9.0, look:[0, 2.35, -2.0], camY:4.6});
 
-  const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   HallAPI.pick = (clientX, clientY)=>{
     const rect = canvas.getBoundingClientRect();
-    ndc.x = ((clientX - rect.left)/rect.width)*2 - 1;
-    ndc.y = -((clientY - rect.top)/rect.height)*2 + 1;
-    ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(seatMeshes, false);
-    for(const h of hits){
-      const s = h.object.userData.seat;
-      if(s && !s.taken) return s;
+    const px = clientX - rect.left, py = clientY - rect.top;
+    const v = new THREE.Vector3();
+    let best = null, bestD = Math.max(30, rect.width*0.075);
+    for(const s of seats){
+      v.copy(s.pos); v.project(camera);
+      if(v.z > 1) continue;
+      const sx = (v.x*0.5+0.5)*rect.width, sy = (-v.y*0.5+0.5)*rect.height;
+      const d = Math.hypot(sx-px, sy-py);
+      if(d < bestD){ bestD = d; best = s; }
     }
-    return null;
+    return best && !best.taken ? best : null;
   };
 
   HallAPI.onSeat = (seat)=>{
+    if(HallAPI.selected && HallAPI.selected !== seat) laySeat(HallAPI.selected, false);
     HallAPI.selected = seat;
-    seats.forEach(s=>{ if(!s.taken) s.cushion.material = cushionMat; });
-    seat.cushion.material = new THREE.MeshStandardMaterial({color:0xE9A7B7, emissive:0xE9A7B7, emissiveIntensity:0.9, roughness:0.5});
+    laySeat(seat, true);
     Sound.blip(720, 0.1, 'sine', 0.14);
+  };
+
+  /* كادر العرض: الشاشة كاملة والقاعة حواليها */
+  HallAPI.showView = ()=>{
+    const vfov = camera.fov*Math.PI/180;
+    const hfov = 2*Math.atan(Math.tan(vfov/2)*camera.aspect);
+    const dW = (10.6*1.14)/(2*Math.tan(hfov/2));
+    const dH = (5.96*1.28)/(2*Math.tan(vfov/2));
+    const d = Math.max(dW, dH);
+    const zMin = (HallAPI.seatZ || 0) + 0.5;
+    const z = Math.max(zMin, Math.min(-8.6 + d, 19.0));
+    const y = Math.max(2.0, 3.0 - (z + 8.6)*0.05);
+    const from = camera.position.clone();
+    const to = new THREE.Vector3(0, y, z);
+    const obj = {p:0};
+    tween(obj, {p:1}, 2.6, ()=>{ HallAPI.showBase = to.clone(); });
+    const tick = ()=>{
+      const e = easeInOutCubic(clamp(obj.p,0,1));
+      camera.position.lerpVectors(from, to, e);
+      camera.lookAt(0, 2.7, -8.6);
+      if(obj.p < 1) requestAnimationFrame(tick);
+    };
+    tick();
   };
 
   HallAPI.sitTo = (seat, done)=>{
     HallAPI.sitting = true;
-    const target = new THREE.Vector3(seat.group.position.x, 1.3, seat.group.position.z + 0.44);
-    const look = new THREE.Vector3(0, 2.6, -8.6);
+    const target = new THREE.Vector3(seat.x, 1.32, seat.z + 0.46);
+    const look = new THREE.Vector3(0, 2.7, -8.6);
+    HallAPI.seatZ = seat.z;
     const start = camera.position.clone();
     const obj = {p:0};
     tween(obj, {p:1}, 2.0, ()=>{ if(done) done(); });
@@ -933,6 +1085,7 @@ function buildHall(){
    ٦) العد التنازلي + الفيديو + الربط
    ===================================================================== */
 const film = document.getElementById('film');
+const filmSoundEl = document.getElementById('filmSound');
 const ending = document.getElementById('ending');
 const skipBtn = document.getElementById('skipBtn');
 const soundBtn = document.getElementById('soundBtn');
@@ -1009,18 +1162,30 @@ const Countdown = {
 };
 
 function playFilm(){
-  film.src = CUSTOMIZATION.videoUrl;
+  if(!film.src) film.src = CUSTOMIZATION.videoUrl;
   film.muted = !Sound.on;
-  film.classList.add('on');
-  const p = film.play();
-  if(p && p.catch) p.catch(()=>{ hint('الفيديو مش بيشتغل — جرّبي زرار الصوت', 3000); });
+  filmSoundEl.hidden = !film.muted;
+  if(HallAPI.startFilm) HallAPI.startFilm();
+  const go = ()=>{
+    const p = film.play();
+    if(p && p.catch) p.catch(()=>{
+      /* المتصفح رفض التشغيل بالصوت — نبدأ صامت ونعرض زرار الصوت */
+      film.muted = true; filmSoundEl.hidden = false;
+      const p2 = film.play();
+      if(p2 && p2.catch) p2.catch(()=>hint('الفيديو مش بيشتغل — جرّبي زرار الصوت', 3000));
+    });
+  };
+  go();
 }
+film.addEventListener('loadedmetadata', ()=>{ if(HallAPI.fitFilm) HallAPI.fitFilm(); });
+film.addEventListener('playing', ()=>{ if(HallAPI.fitFilm) HallAPI.fitFilm(); });
 film.addEventListener('ended', showEnding);
 film.addEventListener('error', ()=>{ hint('مفيش فيديو في placeholder.mp4', 3200); showEnding(); });
 
 function showEnding(){
   film.pause();
-  film.classList.remove('on');
+  if(HallAPI.stopFilm) HallAPI.stopFilm();
+  filmSoundEl.hidden = true;
   ending.classList.add('on');
   skipBtn.hidden = true;
   document.getElementById('endingLine').textContent = CUSTOMIZATION.closingLine;
@@ -1030,6 +1195,11 @@ function showEnding(){
   setTimeout(()=>Sound.blip(783.99, 1.8, 'sine', 0.10), 340);
 }
 document.getElementById('replayBtn').addEventListener('click', ()=>location.reload());
+filmSoundEl.addEventListener('click', ()=>{
+  Sound.init(); Sound.setOn(true); updateSoundLabel();
+  film.muted = false; filmSoundEl.hidden = true;
+  if(film.paused) film.play();
+});
 
 /* ---------------- الأزرار والانتقالات ---------------- */
 const panels = {
@@ -1050,7 +1220,8 @@ soundBtn.addEventListener('click', ()=>{
   Sound.init();
   Sound.setOn(!Sound.on);
   updateSoundLabel();
-  if(film.classList.contains('on')) film.muted = !Sound.on;
+  film.muted = !Sound.on;
+  if(!film.paused) filmSoundEl.hidden = Sound.on;
 });
 
 document.getElementById('dateNote').textContent = 'التاريخ على التذكرة: ' + fmtDate;
@@ -1130,6 +1301,7 @@ canvas.addEventListener('pointerdown', (e)=>{
     if(seat){
       HallAPI.onSeat(seat);
       document.getElementById('sitBtn').disabled = false;
+      document.getElementById('sitBtn').textContent = 'اقعدي في مقعد ' + seat.id;
       document.getElementById('hallHint').textContent = 'مقعد ' + seat.id + ' ليكي لوحدك.';
     }
   }
@@ -1145,6 +1317,12 @@ function loop(now){
   try {
     stepTweens(dt);
     if(current && current.update) current.update(dt);
+    if(current && current.camera && !HallAPI.sitting){
+      const cam = current.camera;
+      cam.position.x += Math.sin(now*0.00037)*0.010;
+      cam.position.y += Math.sin(now*0.00061 + 1.1)*0.007;
+      cam.rotateZ(Math.sin(now*0.00029)*0.0016);
+    }
     Countdown.update(dt);
     if(current) renderer.render(current.scene, current.camera);
   } catch(err){
@@ -1159,6 +1337,8 @@ function boot(){
   if(booted) return;
   booted = true;
   buildFacade(); buildBooth(); buildSnacks(); buildHall();
+  /* تحميل الفيديو مقدمًا عشان يبدأ فورًا من غير شاشة سودا */
+  try { film.src = CUSTOMIZATION.videoUrl; film.load(); } catch(e){}
   showStage('facade'); showPanel('entry');
   resize();
   updateSoundLabel();
