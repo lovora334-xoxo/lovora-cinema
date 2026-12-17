@@ -1168,12 +1168,13 @@ function updateCamera(dt){
     return;
   }
   const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-  let dist = 5.2, height = 2.85, lookY = 1.25, lead = 0.9;
-  if(player.sitting){ dist = 2.1; height = 1.62; lookY = 1.02; lead = 0; }
+  let dist = 5.2, height = 2.85, lookY = 1.25, lead = 0.9, side = 0;
+  if(player.sitting){ dist = 3.4; height = 2.2; lookY = 1.1; lead = 0; side = 0.85; }
+  const right = new THREE.Vector3(-dir.z, 0, dir.x);
   const target = new THREE.Vector3(
-    player.pos.x - dir.x*dist,
+    player.pos.x - dir.x*dist + right.x*side,
     player.pos.y + height,
-    player.pos.z - dir.z*dist
+    player.pos.z - dir.z*dist + right.z*side
   );
   const k = 1 - Math.pow(0.0016, dt);
   camState.pos.lerp(target, k);
@@ -1184,7 +1185,7 @@ function updateCamera(dt){
     player.pos.z + dir.z*lead
   );
   if(player.sitting){
-    lookTarget.lerp(new THREE.Vector3(0, 2.9, -8.6), 0.72);
+    lookTarget.lerp(new THREE.Vector3(0, 2.9, -8.6), 0.6);
   }
   camState.look.lerp(lookTarget, 1 - Math.pow(0.002, dt));
   camera.lookAt(camState.look);
@@ -1484,7 +1485,7 @@ function boot(){
   resize();
   updateSoundLabel();
   document.getElementById('hallTitle').textContent = 'دوس على أي مقعد فاضي';
-  window.__c3d = {player, world, scenes, HallAPI, camera};
+  window.__c3d = {player, world, scenes, HallAPI, camera, Countdown};
   requestAnimationFrame(loop);
   setTimeout(()=>document.getElementById('loader').classList.add('gone'), 350);
 }
