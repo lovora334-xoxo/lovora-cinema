@@ -64,7 +64,7 @@
     transition:transform .15s ease, box-shadow .2s ease}
   .btn:active{transform:scale(.97)}
   .btn.ghost{background:transparent;color:var(--cream);border:1px solid rgba(247,236,221,.35);box-shadow:none;font-weight:400}
-  .btn[disabled]{opacity:.45;cursor:default}
+  .btn[disabled]{cursor:default;background:rgba(247,236,221,.12);color:rgba(247,236,221,.45);box-shadow:none}
   .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
 
   /* ticket form */
@@ -1074,9 +1074,13 @@ document.getElementById('ticketBtn').addEventListener('click', ()=>{
     document.querySelector('#panel-ticket h1').textContent = 'أهلًا ' + name;
     hint('مسكي تذكرتك');
   } else {
+    hideTicket();
     showStage('snacks'); showPanel('snacks');
   }
 });
+function hideTicket(){
+  document.getElementById('ticketCard').classList.remove('in');
+}
 
 let snacksStep = 0;
 document.getElementById('snacksBtn').addEventListener('click', ()=>{
@@ -1091,6 +1095,7 @@ document.getElementById('snacksBtn').addEventListener('click', ()=>{
 document.getElementById('snacksSkip').addEventListener('click', ()=>goHall());
 
 function goHall(){
+  hideTicket();
   showStage('hall');
   HallAPI.reset();
   showPanel('hall');
@@ -1111,7 +1116,7 @@ document.getElementById('sitBtn').addEventListener('click', ()=>{
 
 skipBtn.addEventListener('click', ()=>{
   if(current === stages.facade){ showStage('booth'); showPanel('ticket'); hint('اتخطّت المقدمة'); }
-  else if(current === stages.booth){ showStage('snacks'); showPanel('snacks'); }
+  else if(current === stages.booth){ hideTicket(); showStage('snacks'); showPanel('snacks'); }
   else if(current === stages.snacks){ goHall(); }
 });
 
