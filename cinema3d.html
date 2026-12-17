@@ -134,11 +134,11 @@
 </style>
 <style>
   /* ===== إضافات نسخة الـ3D ===== */
-  .creator{display:flex;flex-direction:column;gap:9px;width:min(420px,100%)}
-  .swatches{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .creator{display:flex;flex-direction:column;gap:6px;width:min(420px,100%)}
+  .swatches{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
   .sw{appearance:none;border:2px solid rgba(247,236,221,.18);background:transparent;border-radius:14px;
-    width:46px;height:46px;display:grid;place-items:center;cursor:pointer;padding:0;transition:.18s}
-  .sw i{display:block;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 -6px 10px rgba(0,0,0,.25)}
+    width:40px;height:40px;display:grid;place-items:center;cursor:pointer;padding:0;transition:.18s}
+  .sw i{display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -6px 10px rgba(0,0,0,.25)}
   .sw.on{border-color:var(--rose);box-shadow:0 0 0 3px rgba(233,167,183,.16)}
   .sw.txt{width:auto;min-width:52px;padding:0 10px;font-family:var(--ui-font);font-size:12px;color:var(--cream)}
   .sw.txt.on{color:#2A0710;background:var(--cream);border-color:var(--cream)}
@@ -170,7 +170,11 @@
     opacity:0;transition:opacity .4s ease;pointer-events:none}
   #walkHint.show{opacity:1}
   #panel-hall{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-  .lbl{margin:2px 0 -2px;font-size:10.5px;letter-spacing:.16em;color:rgba(233,167,183,.8)}
+  .lbl{margin:1px 0 -1px;font-size:10px;letter-spacing:.14em;color:rgba(233,167,183,.8)}
+  #panel-create .kicker{display:none}
+  #panel-create h1{font-size:clamp(21px,5.6vw,28px);margin:0 0 6px}
+  #panel-create .ticket-form label{font-size:11px}
+  #panel-create #charName{padding:12px 14px;font-size:16px}
 </style>
 </head>
 <body>
@@ -255,8 +259,12 @@
   <p class="small">سينما لوفورا · عرض خاص</p>
 </div>
 <div id="loader"><span>LOVORA</span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from './three.module.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const CUSTOMIZATION = {
   brand:        'LOVORA',
   yourName:     'آدم',
@@ -418,16 +426,28 @@ const Sound = {
 /* =====================================================================
    2) الرندرر والكاميرا
    ===================================================================== */
+const LOWFX = /lowfx/.test(location.search);
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LOWFX;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+let ENV_TEX = null;
+function makeEnv(scene){
+  if(!ENV_TEX){
+    ENV_TEX = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+  scene.environment = ENV_TEX;
+  scene.environmentIntensity = 0.55;
+  return scene;
+}
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.08, 220);
 camera.position.set(0, 1.6, 3.4);
 
@@ -441,130 +461,141 @@ window.addEventListener('resize', resize);
 /* =====================================================================
    3) الشخصية — كل الاختيارات هنا
    ===================================================================== */
-const AVATAR_OPTS = {
-  skin:   [{c:0xF1C9A5, n:'فاتح'}, {c:0xDCA471, n:'قمحي'}, {c:0xB97A4E, n:'برونزي'}, {c:0x8A5638, n:'غامق'}],
-  hair:   [{c:0x241611, n:'أسود'}, {c:0x5A3520, n:'بني'}, {c:0xB4732B, n:'عسلي'}, {c:0x8C1D2E, n:'نبيتي'}],
-  top:    [{c:0x8A2036, n:'نبيتي'}, {c:0xF3C9D4, n:'وردي'}, {c:0xF7ECDD, n:'كريمي'}, {c:0x33405C, n:'كحلي'}],
-  bottom: [{c:0x241016, n:'أسود'}, {c:0x3E4A6B, n:'كحلي'}, {c:0x6B1128, n:'نبيتي'}, {c:0x4A4033, n:'بني'}],
-  style:  [{id:'short', n:'قصير'}, {id:'long', n:'طويل'}, {id:'bun', n:'كعكة'}, {id:'curly', n:'كيرلي'}]
-};
-const avatarCfg = { skin:0xF1C9A5, hair:0x241611, top:0x8A2036, bottom:0x241016, style:'short', name:'' };
-
 function mkMat(color, rough, metal){
   return new THREE.MeshStandardMaterial({color, roughness:rough===undefined?0.75:rough, metalness:metal||0});
 }
-function partBox(w,h,d,mat,x,y,z,parent){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
-  m.position.set(x,y,z); m.castShadow = true; parent.add(m); return m;
+
+const AVATAR_OPTS = {
+  skin:   [{c:0xF0C8A8, n:'فاتح'}, {c:0xD8A173, n:'قمحي'}, {c:0xB57A4C, n:'برونزي'}, {c:0x8A5638, n:'غامق'}],
+  hair:   [{c:0x2A1A14, n:'أسود'}, {c:0x5A3520, n:'بني'}, {c:0xB4732B, n:'عسلي'}, {c:0x8C1D2E, n:'نبيتي'}],
+  top:    [{c:0x8A2036, n:'نبيتي'}, {c:0xF3C9D4, n:'وردي'}, {c:0xF7ECDD, n:'كريمي'}, {c:0x33405C, n:'كحلي'}],
+  bottom: [{c:0x241016, n:'أسود'}, {c:0x3E4A6B, n:'كحلي'}, {c:0x6B1128, n:'نبيتي'}, {c:0x4A4033, n:'بني'}],
+  style:  [{id:'natural', n:'طبيعي'}, {id:'bun', n:'كعكة'}, {id:'long', n:'طويل'}, {id:'short', n:'قصير'}]
+};
+const avatarCfg = { skin:0xF0C8A8, hair:0x2A1A14, top:0x8A2036, bottom:0x241016, style:'natural', name:'' };
+
+const CHARACTER = { gltf:null, clips:{}, ready:false };
+
+function loadCharacter(){
+  return new Promise((resolve, reject)=>{
+    new GLTFLoader().load('./character.glb', (g)=>{
+      CHARACTER.gltf = g;
+      g.animations.forEach(c=>{ CHARACTER.clips[c.name.toLowerCase()] = c; });
+      CHARACTER.ready = true;
+      resolve(g);
+    }, undefined, reject);
+  });
 }
 
-/* الشخصية بتتبني من مكعبات — نفس القياسات في كل المشاهد */
+/* الشخصية الحقيقية: موديل مربوط بأنيميشن — بنستنسخه ونصبغه */
 function buildAvatar(cfg){
-  const g = new THREE.Group();
-  const skin  = mkMat(cfg.skin, 0.62);
-  const hairM = mkMat(cfg.hair, 0.85);
-  const topM  = mkMat(cfg.top, 0.78);
-  const botM  = mkMat(cfg.bottom, 0.8);
-  const shoeM = mkMat(0x1A0A10, 0.7);
-  const eyeM  = mkMat(0x1B0A10, 0.4);
-
-  const hips = new THREE.Group(); hips.position.y = 0.74; g.add(hips);
-  partBox(0.42, 0.20, 0.26, botM, 0, 0.0, 0, hips);
-
-  function leg(sx){
-    const hip = new THREE.Group(); hip.position.set(sx*0.12, -0.02, 0); hips.add(hip);
-    partBox(0.165, 0.36, 0.19, botM, 0, -0.18, 0, hip);
-    const knee = new THREE.Group(); knee.position.y = -0.36; hip.add(knee);
-    partBox(0.15, 0.34, 0.17, botM, 0, -0.17, 0, knee);
-    const foot = new THREE.Group(); foot.position.y = -0.34; knee.add(foot);
-    partBox(0.16, 0.09, 0.26, shoeM, 0, 0.045, 0.05, foot);
-    return {hip, knee, foot};
+  const wrap = new THREE.Group();
+  if(!CHARACTER.ready){
+    const ph = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.1, 4, 8), mkMat(0x8A2036, 0.7));
+    ph.position.y = 0.85; wrap.add(ph); return wrap;
   }
-  const legL = leg(-1), legR = leg(1);
-
-  const torso = new THREE.Group(); torso.position.y = 0.06; hips.add(torso);
-  partBox(0.46, 0.48, 0.27, topM, 0, 0.26, 0, torso);
-  partBox(0.30, 0.10, 0.24, skin, 0, 0.52, 0, torso);      /* رقبة */
-
-  const head = new THREE.Group(); head.position.y = 0.62; torso.add(head);
-  partBox(0.30, 0.32, 0.29, skin, 0, 0.14, 0, head);
-  partBox(0.045, 0.05, 0.03, eyeM, -0.075, 0.17, 0.145, head);
-  partBox(0.045, 0.05, 0.03, eyeM,  0.075, 0.17, 0.145, head);
-  /* شعر */
-  const hair = new THREE.Group(); head.add(hair);
-  partBox(0.33, 0.13, 0.32, hairM, 0, 0.29, -0.005, hair);
-  if(cfg.style === 'long') partBox(0.34, 0.42, 0.13, hairM, 0, 0.09, -0.14, hair);
-  if(cfg.style === 'bun'){
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), hairM);
-    bun.position.set(0, 0.35, -0.14); bun.castShadow = true; hair.add(bun);
-  }
-  if(cfg.style === 'curly'){
-    for(let i=0;i<7;i++){
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), hairM);
-      s.position.set((i%3-1)*0.10, 0.30 + Math.floor(i/3)*0.03, -0.10 + (i%2)*0.16);
-      s.castShadow = true; hair.add(s);
+  const root = cloneSkinned(CHARACTER.gltf.scene);
+  root.traverse(o=>{
+    if(o.isMesh){
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      const cloned = list.map(m=>{
+        const c = m.clone();
+        const n = (c.name || '').toLowerCase();
+        if(n === 'skin') c.color = new THREE.Color(cfg.skin);
+        else if(n === 'hair') c.color = new THREE.Color(cfg.hair);
+        else if(n.indexOf('t-shirt') >= 0 || n.indexOf('shirt') >= 0) c.color = new THREE.Color(cfg.top);
+        else if(n.indexOf('short') >= 0 || n.indexOf('trouser') >= 0 || n.indexOf('pants') >= 0) c.color = new THREE.Color(cfg.bottom);
+        if(c.map) c.map.colorSpace = THREE.SRGBColorSpace;
+        c.needsUpdate = true;
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? cloned : cloned[0];
     }
+  });
+  /* القياس: نخلي الطول ١٫٧٢ متر */
+  root.updateWorldMatrix(true, true);
+  const bb = new THREE.Box3();
+  root.traverse(o=>{ if(o.isBone) bb.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
+  const h = Math.max(0.001, bb.getSize(new THREE.Vector3()).y);
+  root.scale.setScalar(1.72 / h);
+  root.updateWorldMatrix(true, true);
+  const bb2 = new THREE.Box3();
+  root.traverse(o=>{ if(o.isBone) bb2.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
+  root.position.y -= bb2.min.y;
+  wrap.add(root);
+
+  const bones = {};
+  root.traverse(o=>{ if(o.isBone) bones[o.name.replace('mixamorig:', '')] = o; });
+
+  const mixer = new THREE.AnimationMixer(root);
+  const idleClip = CHARACTER.clips['idle'];
+  const walkClip = CHARACTER.clips['walking'] || CHARACTER.clips['walk'];
+  const idle = idleClip ? mixer.clipAction(idleClip) : null;
+  const walk = walkClip ? mixer.clipAction(walkClip) : null;
+  if(idle){ idle.play(); idle.setEffectiveWeight(1); }
+  if(walk){ walk.play(); walk.setEffectiveWeight(0); }
+
+  addHairStyle(bones['Head'], cfg);
+
+  wrap.userData = {mixer, idle, walk, bones, root, blend:0, seated:false};
+  return wrap;
+}
+
+/* زيادة شعر بسيطة فوق الموديل للتنويع */
+function addHairStyle(headBone, cfg){
+  if(!headBone) return;
+  const mat = new THREE.MeshStandardMaterial({color: cfg.hair, roughness:0.72, metalness:0.05});
+  if(cfg.style === 'bun'){
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), mat);
+    s.position.set(0, 0.10, -0.09); s.castShadow = true; headBone.add(s);
+  } else if(cfg.style === 'long'){
+    const s = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.18, 4, 10), mat);
+    s.position.set(0, -0.04, -0.10); s.castShadow = true; headBone.add(s);
+  } else if(cfg.style === 'short'){
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10, 0, Math.PI*2, 0, Math.PI*0.55), mat);
+    s.position.set(0, 0.075, 0.005); s.scale.set(1, 0.9, 1.05); s.castShadow = true; headBone.add(s);
   }
-  if(cfg.style === 'short') partBox(0.31, 0.10, 0.06, hairM, 0, 0.245, 0.135, hair);
-
-  function arm(sx){
-    const sh = new THREE.Group(); sh.position.set(sx*0.28, 0.44, 0); torso.add(sh);
-    partBox(0.115, 0.30, 0.14, topM, 0, -0.15, 0, sh);
-    const el = new THREE.Group(); el.position.y = -0.30; sh.add(el);
-    partBox(0.10, 0.28, 0.12, skin, 0, -0.14, 0, el);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), skin);
-    hand.position.y = -0.30; hand.castShadow = true; el.add(hand);
-    return {sh, el};
-  }
-  const armL = arm(-1), armR = arm(1);
-
-  g.userData.parts = {hips, torso, head, hair, legL, legR, armL, armR};
-  g.traverse(o=>{ if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-  return g;
 }
 
-/* حركة المشي */
-function poseWalk(av, phase, amt){
-  const p = av.userData.parts;
-  const s = Math.sin(phase), c = Math.cos(phase);
-  p.legL.hip.rotation.x =  s*0.62*amt;
-  p.legR.hip.rotation.x = -s*0.62*amt;
-  p.legL.knee.rotation.x = Math.max(0, -s)*0.85*amt;
-  p.legR.knee.rotation.x = Math.max(0,  s)*0.85*amt;
-  p.armL.sh.rotation.x = -s*0.52*amt;
-  p.armR.sh.rotation.x =  s*0.52*amt;
-  p.armL.sh.rotation.z =  0.06;
-  p.armR.sh.rotation.z = -0.06;
-  p.armL.el.rotation.x = -0.22 - Math.max(0, s)*0.25*amt;
-  p.armR.el.rotation.x = -0.22 - Math.max(0,-s)*0.25*amt;
-  p.hips.position.y = 0.74 + Math.abs(c)*0.035*amt;
-  p.torso.rotation.x = 0.05*amt;
-  p.torso.rotation.y = s*0.06*amt;
+/* الأنيميشن: ماشي / واقف */
+function updateCharAnim(av, moving, dt){
+  const u = av && av.userData;
+  if(!u || !u.mixer || u.seated) return;
+  const target = moving ? 1 : 0;
+  u.blend += (target - u.blend) * Math.min(1, dt*7);
+  if(u.idle) u.idle.setEffectiveWeight(1 - u.blend);
+  if(u.walk){ u.walk.setEffectiveWeight(u.blend); u.walk.timeScale = 1.05; }
+  u.mixer.update(dt);
 }
-function poseIdle(av, t){
-  const p = av.userData.parts;
-  const b = Math.sin(t*1.5)*0.5+0.5;
-  p.legL.hip.rotation.x = 0; p.legR.hip.rotation.x = 0;
-  p.legL.knee.rotation.x = 0; p.legR.knee.rotation.x = 0;
-  p.armL.sh.rotation.x = Math.sin(t*1.1)*0.04;
-  p.armR.sh.rotation.x = -Math.sin(t*1.1)*0.04;
-  p.armL.el.rotation.x = -0.18; p.armR.el.rotation.x = -0.18;
-  p.hips.position.y = 0.74 + b*0.006;
-  p.torso.rotation.x = 0; p.torso.rotation.y = Math.sin(t*0.7)*0.02;
-  p.head.rotation.y = Math.sin(t*0.5)*0.08;
-  p.head.rotation.x = 0;
+
+/* قعدة على الكرسي */
+function seatPose(av){
+  const u = av && av.userData;
+  if(!u || !u.bones) return;
+  u.seated = true;
+  if(u.mixer) u.mixer.stopAllAction();
+  const b = u.bones;
+  const set = (n, rx, ry, rz)=>{
+    const o = b[n]; if(!o) return;
+    o.rotation.set(rx, ry === undefined ? 0 : ry, rz === undefined ? 0 : rz);
+  };
+  set('LeftUpLeg', -1.42, 0.06, 0.02);
+  set('RightUpLeg', -1.42, -0.06, -0.02);
+  set('LeftLeg', 1.38);
+  set('RightLeg', 1.38);
+  set('LeftFoot', 0.1);
+  set('RightFoot', 0.1);
+  set('Spine', 0.05);
+  set('Spine1', 0.03);
+  set('Neck', 0.02);
+  set('Head', 0.03);
+  set('LeftArm', -0.42, 0, 0.16);
+  set('RightArm', -0.42, 0, -0.16);
+  set('LeftForeArm', -0.55);
+  set('RightForeArm', -0.55);
 }
-function poseSit(av){
-  const p = av.userData.parts;
-  p.legL.hip.rotation.x = -1.42; p.legR.hip.rotation.x = -1.42;
-  p.legL.knee.rotation.x = 1.35; p.legR.knee.rotation.x = 1.35;
-  p.legL.hip.rotation.z = -0.03; p.legR.hip.rotation.z = 0.03;
-  p.armL.sh.rotation.x = -0.35; p.armR.sh.rotation.x = -0.35;
-  p.armL.sh.rotation.z = 0.22; p.armR.sh.rotation.z = -0.22;
-  p.armL.el.rotation.x = -0.55; p.armR.el.rotation.x = -0.55;
-  p.hips.position.y = 0.74; p.torso.rotation.x = -0.06; p.torso.rotation.y = 0;
-  p.head.rotation.x = 0.05; p.head.rotation.y = 0;
-}
+
 /* =====================================================================
    4) المشاهد
    ===================================================================== */
@@ -578,10 +609,10 @@ function buildCreator(){
   scene.background = new THREE.Color(0x14050B);
   scene.fog = new THREE.FogExp2(0x14050B, 0.05);
 
-  scene.add(new THREE.HemisphereLight(0x6B2436, 0x0A0206, 1.6));
-  const key = new THREE.SpotLight(0xFFD9B0, 55, 20, 0.85, 0.65, 1.2);
+  scene.add(new THREE.HemisphereLight(0x8A3A50, 0x160509, 2.2));
+  const key = new THREE.SpotLight(0xFFE0BE, 85, 22, 0.9, 0.6, 1.1);
   key.position.set(1.8, 4.4, 2.8); key.castShadow = true;
-  key.shadow.mapSize.set(512,512); key.target.position.set(0,0.9,0);
+  key.shadow.mapSize.set(512,512); key.castShadow = !LOWFX; key.target.position.set(0,0.9,0);
   scene.add(key); scene.add(key.target);
   const rim = new THREE.PointLight(0xE9A7B7, 16, 14, 2); rim.position.set(-2.0, 2.4, -2.4); scene.add(rim);
   const fill = new THREE.PointLight(0xFFC48A, 8, 14, 2); fill.position.set(0, 1.2, 3.4); scene.add(fill);
@@ -648,26 +679,78 @@ function plate(lines, opt){
   return textPlate(Object.assign({}, o, {lines}));
 }
 
+function mkCanvasTex(w, h, draw, rx, ry){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function carpetTex(rx, ry){
+  return mkCanvasTex(256, 256, (g,w,h)=>{
+    g.fillStyle = '#310B14'; g.fillRect(0,0,w,h);
+    g.strokeStyle = 'rgba(96,26,42,.40)'; g.lineWidth = 1.6;
+    for(let i=-4;i<9;i++){
+      g.beginPath(); g.moveTo(i*32,0); g.lineTo(i*32+256,256); g.stroke();
+      g.beginPath(); g.moveTo(i*32,256); g.lineTo(i*32+256,0); g.stroke();
+    }
+    g.fillStyle = 'rgba(168,108,84,.16)';
+    for(let x=16;x<w;x+=32) for(let y=16;y<h;y+=32){
+      g.beginPath(); g.moveTo(x,y-4); g.lineTo(x+4,y); g.lineTo(x,y+4); g.lineTo(x-4,y); g.closePath(); g.fill();
+    }
+    for(let i=0;i<2600;i++){
+      g.fillStyle = 'rgba(255,255,255,'+(Math.random()*0.05)+')';
+      g.fillRect(Math.random()*w, Math.random()*h, 1.4, 1.4);
+    }
+    for(let i=0;i<1400;i++){
+      g.fillStyle = 'rgba(0,0,0,'+(Math.random()*0.10)+')';
+      g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+    }
+  }, rx, ry);
+}
+function velvetWallTex(rx, ry){
+  return mkCanvasTex(256, 256, (g,w,h)=>{
+    g.fillStyle = '#2A0710'; g.fillRect(0,0,w,h);
+    for(let x=0;x<w;x+=64){
+      const lg = g.createLinearGradient(x,0,x+64,0);
+      lg.addColorStop(0,'rgba(0,0,0,.42)');
+      lg.addColorStop(.35,'rgba(94,17,34,.30)');
+      lg.addColorStop(.62,'rgba(120,26,46,.20)');
+      lg.addColorStop(1,'rgba(0,0,0,.42)');
+      g.fillStyle = lg; g.fillRect(x,0,64,h);
+    }
+    g.fillStyle = 'rgba(201,166,107,.16)'; g.fillRect(0,26,w,2);
+    g.fillStyle = 'rgba(201,166,107,.10)'; g.fillRect(0,h-40,w,2);
+    for(let i=0;i<900;i++){
+      g.fillStyle = 'rgba(255,255,255,'+(Math.random()*0.03)+')';
+      g.fillRect(Math.random()*w, Math.random()*h, 1, 2);
+    }
+  }, rx, ry);
+}
+
 function buildLobby(){
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0C0308);
   scene.fog = new THREE.FogExp2(0x0C0308, 0.022);
 
-  scene.add(new THREE.HemisphereLight(0x5A2233, 0x0A0206, 1.05));
-  const key = new THREE.PointLight(0xFFC48A, 42, 26, 2); key.position.set(0, 6.2, 2.5); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0x7A3448, 0x140409, 1.9));
+  const key = new THREE.PointLight(0xFFC48A, 60, 30, 2); key.position.set(0, 6.2, 2.5); scene.add(key);
   const warm1 = new THREE.PointLight(0xE9A7B7, 18, 16, 2); warm1.position.set(-6.5, 3.0, -4.5); scene.add(warm1);
   const warm2 = new THREE.PointLight(0xFFD2A8, 16, 16, 2); warm2.position.set(6.8, 3.0, 1.5); scene.add(warm2);
   const doorLight = new THREE.PointLight(0xFFE9C4, 14, 12, 2); doorLight.position.set(0, 3.4, 9.4); scene.add(doorLight);
   const spot = new THREE.SpotLight(0xFFD9B0, 26, 26, 1.0, 0.7, 1.3);
   spot.position.set(0, 8.0, 2.0); spot.target.position.set(0, 0, 0);
-  spot.castShadow = true; spot.shadow.mapSize.set(512,512);
+  spot.castShadow = !LOWFX; spot.shadow.mapSize.set(512,512);
   scene.add(spot); scene.add(spot.target);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 26),
-    new THREE.MeshStandardMaterial({color:0x1E050B, roughness:0.55, metalness:0.22}));
+    new THREE.MeshStandardMaterial({map:carpetTex(9,10), color:0xFFFFFF, roughness:0.82, metalness:0.08}));
   floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
 
-  const wallMat = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
+  const wallMat = new THREE.MeshStandardMaterial({map:velvetWallTex(7,1), color:0xFFFFFF, roughness:0.95});
   [[-10.4, 0], [10.4, 0]].forEach(([x])=>{
     const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9, 26), wallMat);
     w.position.set(x, 4.5, 1); scene.add(w);
@@ -740,6 +823,7 @@ function buildLobby(){
     p.position.set(-10.02, 3.4, -1.2 - i*2.2); p.rotation.y = Math.PI/2; scene.add(p);
   });
 
+  makeEnv(scene);
   scenes.lobby = {scene};
 }
 /* ---------- القاعة ---------- */
@@ -750,23 +834,23 @@ function buildHall(){
   scene.background = new THREE.Color(0x0C0308);
   scene.fog = new THREE.FogExp2(0x0B0206, 0.026);
 
-  const amb = new THREE.HemisphereLight(0x5A2233, 0x0A0206, 1.25); scene.add(amb);
-  const keyLight = new THREE.PointLight(0xFFC48A, 34, 34, 2); keyLight.position.set(0, 7.5, 5); scene.add(keyLight);
+  const amb = new THREE.HemisphereLight(0x7A3448, 0x140409, 2.1); scene.add(amb);
+  const keyLight = new THREE.PointLight(0xFFC48A, 52, 40, 2); keyLight.position.set(0, 7.5, 5); scene.add(keyLight);
   const wallLightL = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightL.position.set(-4.5, 3.4, 3); scene.add(wallLightL);
   const wallLightR = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightR.position.set(4.5, 3.4, 3); scene.add(wallLightR);
   const screenLight = new THREE.PointLight(0xFFE9C4, 26, 30, 2); screenLight.position.set(0, 3.0, -7.2); scene.add(screenLight);
-  const fillLight = new THREE.PointLight(0xFFD2A8, 14, 34, 2); fillLight.position.set(0, 6.4, 14.5); scene.add(fillLight);
+  const fillLight = new THREE.PointLight(0xFFD2A8, 26, 40, 2); fillLight.position.set(0, 6.4, 14.5); scene.add(fillLight);
   const ceilLight = new THREE.SpotLight(0xFFD9B0, 22, 40, 0.95, 0.65, 1.4);
   ceilLight.position.set(0, 8.4, 4.0); ceilLight.target.position.set(0, 0.2, -1.0);
-  ceilLight.castShadow = true; ceilLight.shadow.mapSize.set(512,512);
+  ceilLight.castShadow = !LOWFX; ceilLight.shadow.mapSize.set(512,512);
   ceilLight.shadow.bias = -0.0016; ceilLight.shadow.camera.near = 1; ceilLight.shadow.camera.far = 30;
   scene.add(ceilLight); scene.add(ceilLight.target);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 48),
-    new THREE.MeshStandardMaterial({color:0x1E050B, roughness:0.62, metalness:0.18}));
+    new THREE.MeshStandardMaterial({map:carpetTex(11,24), color:0xFFFFFF, roughness:0.85, metalness:0.06}));
   floor.rotation.x = -Math.PI/2; floor.position.set(0,0,5); floor.receiveShadow = true; scene.add(floor);
 
-  const wallMat = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
+  const wallMat = new THREE.MeshStandardMaterial({map:velvetWallTex(8,1), color:0xFFFFFF, roughness:0.95});
   [-9.6, 9.6].forEach(x=>{
     const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 52), wallMat);
     w.position.set(x, 4.5, 4); scene.add(w);
@@ -835,8 +919,8 @@ function buildHall(){
     const im = new THREE.InstancedMesh(geo, mat, count);
     im.castShadow = !!shadow; im.receiveShadow = true; scene.add(im); return im;
   };
-  const cushionIM = mkIM(new THREE.BoxGeometry(0.92, 0.22, 0.78), velvetMat, N, true);
-  const backIM    = mkIM(new THREE.BoxGeometry(0.92, 0.98, 0.16), velvetMat, N, true);
+  const cushionIM = mkIM(new THREE.BoxGeometry(0.92, 0.22, 0.78), velvetMat, N, false);
+  const backIM    = mkIM(new THREE.BoxGeometry(0.92, 0.98, 0.16), velvetMat, N, false);
   const baseIM    = mkIM(new THREE.BoxGeometry(0.86, 0.42, 0.7), seatFrameMat, N, false);
   const armIM     = mkIM(new THREE.BoxGeometry(0.1, 0.12, 0.66), seatFrameMat, N*2, false);
 
@@ -950,12 +1034,12 @@ function buildHall(){
   HallAPI.update = (dt, t)=>{
     HallAPI.dim += ((HallAPI.sitting ? 0.72 : 0) - HallAPI.dim) * Math.min(1, dt*1.1);
     const k = 1 - HallAPI.dim*0.9;
-    amb.intensity = 1.25*k; keyLight.intensity = 34*k;
+    amb.intensity = 2.1*k; keyLight.intensity = 52*k;
     wallLightL.intensity = 14*k; wallLightR.intensity = 14*k;
     boothLight.intensity = 10*k; backFill.intensity = 0.6*k;
     const flick = 1 + Math.sin(t*11.3)*0.035 + Math.sin(t*4.7)*0.02;
     screenLight.intensity = 26*(0.4 + 0.6*k)*flick;
-    fillLight.intensity = 14*(0.55 + 0.45*k);
+    fillLight.intensity = 26*(0.55 + 0.45*k);
     if(HallAPI.filmOn) HallAPI.drawFilm();
     const a = dgeo.attributes.position.array;
     for(let i=0;i<DUST_N;i++){
@@ -971,6 +1055,7 @@ function buildHall(){
     seatMark.visible = false;
     seats.forEach(s=>laySeat(s, false));
   };
+  makeEnv(scene);
   scenes.hall = {scene};
 }
 /* =====================================================================
@@ -1149,6 +1234,23 @@ function lerpAngle(a, b, t){
   return a + d*t;
 }
 
+/* تصادم: مستطيلات ممنوعة */
+const BLOCKERS = {
+  lobby: [
+    {x0:-6.1, x1:-0.7, z0:-8.4, z1:-6.9},   /* شباك التذاكر */
+    {x0: 8.3, x1: 9.7, z0:-1.8, z1: 3.8},   /* كشك السناكس */
+    {x0:-1.9, x1: 1.9, z0:10.3, z1:11.4}    /* باب القاعة */
+  ],
+  hall: [
+    {x0:-6.8, x1: 6.8, z0: 0.05, z1: 13.5}  /* بلوك المقاعد */
+  ]
+};
+function blockedAt(x, z){
+  const list = BLOCKERS[world.name] || [];
+  for(const b of list){ if(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true; }
+  return false;
+}
+
 /* حدود المشي */
 function clampToRoom(){
   if(world.name === 'lobby'){
@@ -1169,6 +1271,7 @@ function updateCamera(dt){
   }
   const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
   let dist = 5.2, height = 2.85, lookY = 1.25, lead = 0.9, side = 0;
+  if(world.name === 'hall' && player.script){ dist = 6.4; height = 4.0; lookY = 1.2; lead = 0.4; }
   if(player.sitting){ dist = 3.4; height = 2.2; lookY = 1.1; lead = 0; side = 0.85; }
   const right = new THREE.Vector3(-dir.z, 0, dir.x);
   const target = new THREE.Vector3(
@@ -1235,8 +1338,10 @@ function movePlayer(dt){
   if(move.lengthSq() < 0.0001){ player.walking = false; return; }
   move.normalize();
   const speed = 2.5 * Math.min(1, mag);
-  player.pos.x += move.x*speed*dt;
-  player.pos.z += move.z*speed*dt;
+  const nx = player.pos.x + move.x*speed*dt;
+  const nz = player.pos.z + move.z*speed*dt;
+  if(!blockedAt(nx, player.pos.z)) player.pos.x = nx;
+  if(!blockedAt(player.pos.x, nz)) player.pos.z = nz;
   player.yaw = lerpAngle(player.yaw, Math.atan2(move.x, move.z), Math.min(1, dt*10));
   player.walking = true;
   player.phase += dt*(6.4 + speed*1.4);
@@ -1417,7 +1522,7 @@ sitBtn.addEventListener('click', ()=>{
     HallAPI.sitting = true;
     player.pos.set(seat.x, 0, seat.z);
     player.yaw = Math.PI;
-    poseSit(player.avatar);
+    seatPose(player.avatar);
     player.avatar.position.set(seat.x, -0.16, seat.z);
     player.avatar.rotation.y = Math.PI;
     HallAPI.seatMark.visible = false;
@@ -1437,17 +1542,17 @@ function loop(now){
   try {
     stepTweens(dt);
     if(world.name === 'create'){
-      if(creatorAV) creatorAV.rotation.y += dt*0.4;
-      camera.position.set(Math.sin(world.t*0.18)*0.55, 1.62, 4.5 + Math.cos(world.t*0.18)*0.2);
-      camera.lookAt(0, 1.18, 0);
+      if(creatorAV) creatorAV.rotation.y = Math.sin(world.t*0.55)*0.30;
+      camera.position.set(Math.sin(world.t*0.18)*0.35, 1.62, 3.7 + Math.cos(world.t*0.18)*0.14);
+      camera.lookAt(0, 0.34, 0);
+      if(window.__camO){const o=window.__camO;camera.position.set(o.px,o.py,o.pz);camera.lookAt(o.lx,o.ly,o.lz);}
     } else {
       stepScript(dt);
       movePlayer(dt);
       if(player.avatar && !player.sitting){
         player.avatar.position.set(player.pos.x, 0, player.pos.z);
         player.avatar.rotation.y = player.yaw;
-        if(player.walking) poseWalk(player.avatar, player.phase, 1);
-        else poseIdle(player.avatar, world.t);
+        updateCharAnim(player.avatar, player.walking, dt);
       }
       updateCamera(dt);
       if(world.name === 'lobby') updateActionButton();
@@ -1478,6 +1583,13 @@ function boot(){
   buildLobby();
   buildHall();
   wireCreator();
+  loadCharacter().then(()=>{
+    refreshCreatorAvatar();
+    document.getElementById('loader').classList.add('gone');
+  }).catch(err=>{
+    console.warn('character load failed', err);
+    hint('موديل الشخصية مش محمّل', 4000);
+  });
   try { film.src = CUSTOMIZATION.videoUrl; film.load(); } catch(e){}
   world.name = 'create';
   showPanel('create');
