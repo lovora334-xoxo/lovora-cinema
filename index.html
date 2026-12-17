@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2A0710" />
+<title>سينما لوفورا · A Little Love, Forever</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --burgundy:#4A0F1C; --burgundy-deep:#2A0710; --burgundy-soft:#6B1128;
+    --rose:#E9A7B7; --rose-soft:#F3C9D4; --cream:#F7ECDD; --gold:#E9C58C;
+    --ink:#1B0509;
+    --ui-font:"Cairo","Segoe UI",system-ui,-apple-system,sans-serif;
+    --display-font:"Amiri","Georgia",serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:#12040a}
+  body{
+    font-family:var(--ui-font);color:var(--cream);
+    background:
+      radial-gradient(120% 70% at 50% 0%, #6B2436 0%, #3A0C1A 38%, #1B0509 70%, #0E0307 100%);
+    -webkit-font-smoothing:antialiased;
+  }
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 42%, rgba(0,0,0,.55) 100%);
+    opacity:.9;transition:opacity .8s ease}
+  #grain{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.55'/></svg>");
+    mix-blend-mode:overlay}
+
+  /* ---------- top controls ---------- */
+  #controls{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;justify-content:flex-start;pointer-events:none}
+  .chip{pointer-events:auto;appearance:none;border:1px solid rgba(247,236,221,.28);
+    background:rgba(42,7,16,.55);color:var(--cream);font-family:var(--ui-font);font-size:13px;
+    padding:9px 14px;border-radius:999px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    display:inline-flex;align-items:center;gap:7px;min-height:40px;cursor:pointer;transition:.2s}
+  .chip:active{transform:scale(.96)}
+  .chip[hidden]{display:none}
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--rose);box-shadow:0 0 8px var(--rose)}
+  .chip.off .dot{background:#7a6a6f;box-shadow:none}
+
+  /* ---------- panels ---------- */
+  .panel{position:fixed;z-index:30;left:0;right:0;bottom:0;
+    padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;
+    background:linear-gradient(to top, rgba(10,2,5,.97) 0%, rgba(14,3,7,.93) 45%, rgba(14,3,7,.78) 82%, rgba(14,3,7,.35) 100%);
+    transition:opacity .55s ease, transform .55s ease}
+  .panel.gone{opacity:0;transform:translateY(18px);pointer-events:none}
+  .panel h1{margin:0;font-family:var(--display-font);font-weight:700;
+    font-size:clamp(30px,9vw,46px);letter-spacing:.12em;color:var(--cream);
+    text-shadow:0 2px 24px rgba(233,167,183,.35)}
+  .panel .kicker{margin:0;font-size:11px;letter-spacing:.34em;text-transform:uppercase;
+    color:var(--rose);opacity:.9}
+  .panel p{margin:0;font-size:14.5px;line-height:1.75;color:rgba(247,236,221,.82);max-width:34ch;font-weight:300}
+  .btn{appearance:none;border:0;cursor:pointer;font-family:var(--ui-font);font-weight:700;
+    font-size:16px;letter-spacing:.02em;color:#2A0710;background:linear-gradient(180deg,#F7ECDD,#E9C58C);
+    padding:15px 34px;border-radius:999px;min-height:52px;min-width:180px;
+    box-shadow:0 10px 30px rgba(233,197,140,.22), inset 0 1px 0 rgba(255,255,255,.6);
+    transition:transform .15s ease, box-shadow .2s ease}
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{background:transparent;color:var(--cream);border:1px solid rgba(247,236,221,.35);box-shadow:none;font-weight:400}
+  .btn[disabled]{opacity:.45;cursor:default}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
+
+  /* ticket form */
+  .ticket-form{display:flex;flex-direction:column;gap:10px;width:min(360px,100%)}
+  .ticket-form label{font-size:12px;letter-spacing:.18em;color:var(--rose);text-align:right;opacity:.9}
+  .ticket-form input{font-family:var(--ui-font);font-size:16px;color:var(--cream);
+    background:rgba(247,236,221,.07);border:1px solid rgba(247,236,221,.22);border-radius:14px;
+    padding:13px 15px;text-align:right;outline:none;width:100%}
+  .ticket-form input:focus{border-color:var(--rose);background:rgba(247,236,221,.11)}
+  .note{font-size:12px;color:rgba(247,236,221,.55);letter-spacing:.04em}
+
+  /* hint pill */
+  #hint{position:fixed;z-index:35;left:50%;transform:translateX(-50%);
+    bottom:calc(26px + env(safe-area-inset-bottom));padding:10px 18px;border-radius:999px;
+    background:rgba(42,7,16,.7);border:1px solid rgba(247,236,221,.22);color:var(--cream);
+    font-size:13px;backdrop-filter:blur(8px);opacity:0;transition:opacity .4s ease;pointer-events:none;white-space:nowrap}
+  #hint.show{opacity:1}
+
+  /* film + ending */
+  #film{position:fixed;inset:0;width:100%;height:100%;z-index:50;background:#000;
+    object-fit:contain;display:none}
+  #film.on{display:block}
+  #ending{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;gap:18px;
+    align-items:center;justify-content:center;text-align:center;padding:28px;
+    background:radial-gradient(120% 90% at 50% 40%, #5E1122 0%, #2A0710 60%, #100308 100%)}
+  #ending.on{display:flex;animation:fadeIn 1.4s ease both}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  #ending .line{direction:ltr;font-family:var(--display-font);font-size:clamp(28px,8.6vw,44px);line-height:1.4;
+    color:var(--cream);letter-spacing:.04em;text-shadow:0 2px 30px rgba(233,167,183,.4);max-width:16ch}
+  #ending .sig{font-size:14px;color:var(--rose);letter-spacing:.2em}
+  #ending .small{font-size:12px;color:rgba(247,236,221,.5)}
+
+  /* loader */
+  #loader{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+    background:#12040a;color:var(--cream);font-size:13px;letter-spacing:.3em;transition:opacity .6s ease}
+  #loader.gone{opacity:0;pointer-events:none}
+  #loader span{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+
+  #panel-hall h1{font-size:clamp(24px,6.6vw,34px)}
+  #panel-hall p{display:none}
+  @media (min-height:760px){
+    .panel{padding-bottom:calc(34px + env(safe-area-inset-bottom))}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #grain{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+<div id="grain"></div>
+
+<div id="controls">
+  <button class="chip" id="soundBtn" aria-label="تشغيل أو إيقاف الصوت"><span class="dot"></span><span id="soundLabel">الصوت مقفول</span></button>
+  <button class="chip" id="skipBtn" hidden>تخطي المقدمة</button>
+</div>
+
+<section class="panel" id="panel-entry">
+  <p class="kicker">LOVORA PRESENTS</p>
+  <h1>سينما لوفورا</h1>
+  <p>الليلة عرض واحد بس، ومقعد واحد محجوز ليكي. ادخلي.</p>
+  <button class="btn" id="enterBtn">ادخلي السينما</button>
+</section>
+
+<section class="panel gone" id="panel-ticket">
+  <p class="kicker">شباك التذاكر</p>
+  <h1>تذكرة واحدة</h1>
+  <div class="ticket-form">
+    <label for="nameInput">الاسم على التذكرة</label>
+    <input id="nameInput" type="text" inputmode="text" autocomplete="off" maxlength="24" />
+    <p class="note" id="dateNote"></p>
+  </div>
+  <button class="btn" id="ticketBtn">احجزي التذكرة</button>
+</section>
+
+<section class="panel gone" id="panel-snacks">
+  <p class="kicker">السناكس</p>
+  <h1>فشار وبيبسي</h1>
+  <p>حاجة ساقعة وحاجة تتعضض، على حساب السينما.</p>
+  <div class="row">
+    <button class="btn" id="snacksBtn">خدي السناكس</button>
+    <button class="btn ghost" id="snacksSkip">لا شكرًا</button>
+  </div>
+</section>
+
+<section class="panel gone" id="panel-hall">
+  <p class="kicker">القاعة ١</p>
+  <h1>اختاري مقعدك</h1>
+  <p id="hallHint">دوسي على أي مقعد فاضي.</p>
+  <button class="btn" id="sitBtn" disabled>اقعدي هنا</button>
+</section>
+
+<div id="hint"></div>
+<video id="film" playsinline preload="auto" crossorigin="anonymous"></video>
+<div id="ending">
+  <p class="line" id="endingLine">A Little Love, Forever.</p>
+  <p class="sig" id="endingSig">من آدم</p>
+  <button class="btn ghost" id="replayBtn">من الأول</button>
+  <p class="small">سينما لوفورا · عرض خاص</p>
+</div>
+<div id="loader"><span>LOVORA</span></div>
+<script type="module">
+import * as THREE from './three.module.js';
+
+/* =====================================================================
+   1) كل حاجة تتغير من هنا — CUSTOMIZATION
+   عدّل الاسم والتاريخ والفيديو من المكان ده وبس.
+   ===================================================================== */
+const CUSTOMIZATION = {
+  brand:        'LOVORA',
+  yourName:     'آدم',
+  herName:      'حبيبتي',            // الاسم اللي بيتكتب على التذكرة (يتغير من الفورم كمان)
+  occasionDate: '2026-12-20',        // تاريخ الليلة
+  filmTitle:    'A Little Love, Forever',
+  closingLine:  'A Little Love, Forever.',
+  signature:    'من آدم',
+  venue:        'سينما لوفورا',
+  ticketNo:     'NO. 0042',
+  seatLabel:    'A-7',
+  videoUrl:     'placeholder.mp4',  // ← حط فيديوكم هنا بنفس المسار
+  poster1:      { title: 'الليلة', sub: 'عرض خاص' },
+  poster2:      { title: 'مقعدين',  sub: 'فيلم واحد' }
+};
+
+/* ===================== أدوات مساعدة ===================== */
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const easeInOutCubic = p => p<0.5 ? 4*p*p*p : 1-Math.pow(-2*p+2,3)/2;
+const easeOutCubic  = p => 1-Math.pow(1-p,3);
+
+const tweens = [];
+function tween(target, props, dur, onDone){
+  const from = {}; for(const k in props) from[k] = target[k];
+  tweens.push({target, from, to:props, t:0, dur:Math.max(0.0001,dur), onDone});
+}
+function stepTweens(dt){
+  for(let i=tweens.length-1;i>=0;i--){
+    const tw = tweens[i]; tw.t += dt;
+    const p = Math.min(1, tw.t/tw.dur), e = easeInOutCubic(p);
+    for(const k in tw.to) tw.target[k] = tw.from[k] + (tw.to[k]-tw.from[k])*e;
+    if(p >= 1){ tweens.splice(i,1); if(tw.onDone) tw.onDone(); }
+  }
+}
+
+function makeCanvas(w,h){
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  return cv;
+}
+function toTexture(cv){
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+/* لوحة نص جاهزة كـ texture (RTL مدعوم) */
+function textPlate({w=1024,h=512,bg='#F7ECDD',color='#4A0F1C',lines=[],font='700 220px Amiri, Georgia, serif',letter=0,border=null,glow=null}){
+  const cv = makeCanvas(w,h), ctx = cv.getContext('2d');
+  if(bg){ ctx.fillStyle = bg; ctx.fillRect(0,0,w,h); }
+  if(border){ ctx.strokeStyle = border; ctx.lineWidth = Math.max(6,w*0.012); roundRect(ctx,w*0.04,h*0.06,w*0.92,h*0.88,w*0.03); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.font = font;
+  if(glow){ ctx.shadowColor = glow; ctx.shadowBlur = w*0.05; }
+  const n = lines.length, lh = h/(n+0.6);
+  lines.forEach((ln,i)=>{
+    const y = h/2 + (i-(n-1)/2)*lh;
+    if(letter){ ctx.save(); drawSpaced(ctx, ln, w/2, y, letter); ctx.restore(); }
+    else ctx.fillText(ln, w/2, y);
+  });
+  return toTexture(cv);
+}
+function drawSpaced(ctx,text,cx,cy,spacing){
+  const chars = [...text];
+  const widths = chars.map(c=>ctx.measureText(c).width + spacing);
+  const total = widths.reduce((a,b)=>a+b,0) - spacing;
+  let x = cx - total/2;
+  ctx.textAlign = 'left';
+  for(let i=0;i<chars.length;i++){
+    ctx.fillText(chars[i], x, cy);
+    x += widths[i];
+  }
+}
+
+/* ===================== الصوت (WebAudio، بدون أي ملفات) ===================== */
+const Sound = {
+  ctx:null, master:null, on:false, padGain:null,
+  init(){
+    if(this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(this.ctx.destination);
+    this.pad();
+  },
+  pad(){
+    const ctx = this.ctx;
+    const g = ctx.createGain(); g.gain.value = 0.0;
+    const filt = ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = 780; filt.Q.value = 0.6;
+    g.connect(filt); filt.connect(this.master);
+    const freqs = [110, 164.81, 220.0, 329.63];
+    freqs.forEach((f,i)=>{
+      const o = ctx.createOscillator();
+      o.type = i%2 ? 'triangle' : 'sine';
+      o.frequency.value = f;
+      const og = ctx.createGain(); og.gain.value = i===0 ? 0.10 : 0.045;
+      o.connect(og); og.connect(g); o.start();
+    });
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.35;
+    lfo.connect(lfoGain); lfoGain.connect(g.gain); lfo.start();
+    g.gain.value = 0.6;
+    this.padGain = g;
+  },
+  setOn(v){
+    this.init(); if(!this.ctx) return;
+    this.on = v;
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setTargetAtTime(v ? 0.35 : 0.0, now, 0.4);
+    if(v && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  blip(freq=880, dur=0.14, type='sine', vol=0.25){
+    if(!this.ctx || !this.on) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t+dur+0.02);
+  },
+  pop(){
+    if(!this.ctx || !this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate*0.09);
+    const buf = ctx.createBuffer(1,len,ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len,3);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0.5;
+    const f = ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value = 1400; f.Q.value = 1.2;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t);
+  }
+};
+
+/* ===================== الرندرر والمشاهد ===================== */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const stages = {};
+let current = null;
+
+function addStage(name, scene, camera, update, framing){
+  stages[name] = {scene, camera, update, framing, base:{x:0,y:0,z:0}, look:[0,0,0]};
+  frameStage(stages[name]);
+}
+/* بتحسب بعد الكاميرا عن المشهد بحيث يبان كامل على شاشة الموبايل الطويلة */
+function frameStage(st){
+  const f = st.framing; if(!f) return;
+  const cam = st.camera;
+  const tanV = Math.tan(cam.fov * Math.PI / 360);
+  const tanH = tanV * cam.aspect;
+  const dW = (f.width/2) / tanH;
+  const dH = (f.height/2) / tanV;
+  const d = Math.max(dW, dH) * (f.margin || 1);
+  cam.position.set(f.look[0], f.camY, f.look[2] + d);
+  cam.lookAt(f.look[0], f.look[1], f.look[2]);
+  st.base = {x:cam.position.x, y:cam.position.y, z:cam.position.z};
+  st.look = f.look;
+}
+function showStage(name){
+  const s = stages[name];
+  if(!s) return;
+  current = s;
+}
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w,h,false);
+  for(const k in stages){
+    const st = stages[k];
+    st.camera.aspect = w/h; st.camera.updateProjectionMatrix();
+    frameStage(st);
+  }
+}
+window.addEventListener('resize', resize);
+
+/* =====================================================================
+   ٢) المشهد الأول: واجهة السينما بالليل
+   ===================================================================== */
+function buildFacade(){
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 400);
+
+  /* سما غروب */
+  const skyCv = makeCanvas(32, 512), sk = skyCv.getContext('2d');
+  const skg = sk.createLinearGradient(0,0,0,512);
+  skg.addColorStop(0,'#150A1A'); skg.addColorStop(0.42,'#3E0E2A'); skg.addColorStop(0.66,'#7A2438'); skg.addColorStop(1,'#2A0710');
+  sk.fillStyle = skg; sk.fillRect(0,0,32,512);
+  scene.background = toTexture(skyCv);
+
+  scene.add(new THREE.HemisphereLight(0x6B3040, 0x0A0206, 1.15));
+  const moon = new THREE.DirectionalLight(0xC9A7FF, 0.45);
+  moon.position.set(-6, 16, 10); scene.add(moon);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(140,140),
+    new THREE.MeshStandardMaterial({color:0x160609, roughness:0.3, metalness:0.45})
+  );
+  ground.rotation.x = -Math.PI/2;
+  scene.add(ground);
+
+  /* الواجهة */
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(9.5, 15.5, 1.2),
+    new THREE.MeshStandardMaterial({color:0x3E0D1B, roughness:0.9, metalness:0.06}));
+  wall.position.set(0, 7.75, -1.0); scene.add(wall);
+
+  [-4.15, 4.15].forEach(x=>{
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 15.5, 1.7),
+      new THREE.MeshStandardMaterial({color:0x2B0710, roughness:0.95}));
+    pil.position.set(x, 7.75, 0.15); scene.add(pil);
+  });
+
+  /* الماركيز */
+  const marqueeBody = new THREE.Mesh(new THREE.BoxGeometry(7.0, 2.5, 0.8),
+    new THREE.MeshStandardMaterial({color:0xF7ECDD, roughness:0.7, metalness:0.02}));
+  marqueeBody.position.set(0, 11.4, 0.45); scene.add(marqueeBody);
+
+  const brandTex = textPlate({
+    w:1400, h:460, bg:'#F7ECDD', color:'#4A0F1C',
+    lines:[CUSTOMIZATION.brand], font:'700 250px Amiri, Georgia, serif', letter:18, border:'#4A0F1C'
+  });
+  const brandPlate = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.1),
+    new THREE.MeshBasicMaterial({map:brandTex, toneMapped:false}));
+  brandPlate.position.set(0, 11.4, 0.87);
+  scene.add(brandPlate);
+
+  const bulbs = [];
+  const bulbGeo = new THREE.SphereGeometry(0.085, 10, 10);
+  function addBulb(x,y,z,size=1){
+    const mat = new THREE.MeshStandardMaterial({color:0xFFE9C4, emissive:0xFFC978, emissiveIntensity:2.2, roughness:0.4});
+    const b = new THREE.Mesh(bulbGeo, mat);
+    b.position.set(x,y,z); b.scale.setScalar(size);
+    scene.add(b); bulbs.push({mat, phase:Math.random()*Math.PI*2, speed:2.2+Math.random()*2.6});
+  }
+  const mw = 3.5, mh = 1.25, my = 11.4, mz = 0.88;
+  for(let i=0;i<=12;i++){ const x = -mw + 2*mw*(i/12); addBulb(x, my+mh, mz); addBulb(x, my-mh, mz); }
+  for(let i=1;i<=4;i++){ const y = my-mh + 2*mh*(i/5); addBulb(-mw, y, mz); addBulb(mw, y, mz); }
+
+  /* كأنة المدخل */
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.4, 3.0),
+    new THREE.MeshStandardMaterial({color:0x2B0710, roughness:0.9}));
+  canopy.position.set(0, 8.1, 1.2); scene.add(canopy);
+  const canopyEdge = new THREE.Mesh(new THREE.BoxGeometry(7.45, 0.13, 0.14),
+    new THREE.MeshStandardMaterial({color:0xE9C58C, emissive:0xE9A77B, emissiveIntensity:1.7}));
+  canopyEdge.position.set(0, 7.9, 2.66); scene.add(canopyEdge);
+  for(let i=0;i<=10;i++){ const x = -3.4 + 6.8*(i/10); addBulb(x, 7.82, 2.72, 0.8); }
+
+  /* الباب والنور */
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.6, 6.0, 0.4),
+    new THREE.MeshStandardMaterial({color:0x240610, roughness:0.9}));
+  doorFrame.position.set(0, 3.0, 0.3); scene.add(doorFrame);
+
+  const glowCv = makeCanvas(256, 420), gctx = glowCv.getContext('2d');
+  const grad = gctx.createLinearGradient(0,0,0,420);
+  grad.addColorStop(0,'#FFE0B8'); grad.addColorStop(0.5,'#E9A77B'); grad.addColorStop(1,'#8A2E3F');
+  gctx.fillStyle = grad; gctx.fillRect(0,0,256,420);
+  gctx.fillStyle = 'rgba(42,7,16,.6)';
+  gctx.fillRect(0,0,22,420); gctx.fillRect(234,0,22,420);
+  const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 5.6),
+    new THREE.MeshBasicMaterial({map:toTexture(glowCv), toneMapped:false}));
+  doorGlow.position.set(0, 2.85, 0.52); scene.add(doorGlow);
+  const doorLight = new THREE.PointLight(0xFFC48A, 26, 18, 2);
+  doorLight.position.set(0, 2.4, 2.0); scene.add(doorLight);
+
+  /* بوسترين */
+  function poster(x, cfg){
+    const t = textPlate({w:620, h:900, bg:'#F7ECDD', color:'#4A0F1C',
+      lines:[cfg.title, cfg.sub], font:'700 120px Amiri, Georgia, serif', border:'#C98B9B'});
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, 0.16),
+      new THREE.MeshStandardMaterial({color:0xE9C58C, roughness:0.6, metalness:0.35}));
+    frame.position.set(x, 6.1, 0.35); scene.add(frame);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.9),
+      new THREE.MeshStandardMaterial({map:t, roughness:0.85}));
+    pl.position.set(x, 6.1, 0.45); scene.add(pl);
+    const spot = new THREE.PointLight(0xFFD9B0, 5, 7, 2); spot.position.set(x, 7.6, 1.3); scene.add(spot);
+  }
+  poster(-2.55, CUSTOMIZATION.poster1);
+  poster(2.55, CUSTOMIZATION.poster2);
+
+  /* عمودين نور */
+  [-3.6, 3.6].forEach(x=>{
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,4.6,10),
+      new THREE.MeshStandardMaterial({color:0x1A060C, roughness:0.8, metalness:0.4}));
+    pole.position.set(x, 2.3, 5.2); scene.add(pole);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12),
+      new THREE.MeshStandardMaterial({color:0xFFE7C2, emissive:0xFFC483, emissiveIntensity:3.4}));
+    head.position.set(x, 4.7, 5.2); scene.add(head);
+    const l = new THREE.PointLight(0xFFB877, 16, 18, 2); l.position.set(x, 4.5, 5.2); scene.add(l);
+  });
+
+  let t = 0;
+  const update = (dt)=>{
+    t += dt;
+    for(const b of bulbs){
+      const f = 0.78 + 0.22*Math.sin(t*b.speed + b.phase) + 0.06*Math.sin(t*b.speed*3.7 + b.phase);
+      b.mat.emissiveIntensity = 1.1 + f*1.6;
+    }
+    doorLight.intensity = 24 + Math.sin(t*1.3)*2.5;
+    const st = stages.facade;
+    camera.position.x = st.base.x + Math.sin(t*0.22)*0.30;
+    camera.position.y = st.base.y + Math.sin(t*0.31)*0.06;
+    camera.lookAt(st.look[0] + Math.sin(t*0.22)*0.08, st.look[1], st.look[2]);
+  };
+  addStage('facade', scene, camera, update, {width:8.6, height:13.0, look:[0, 8.2, 0], camY:3.2});
+}
+
+/* =====================================================================
+   ٣) شباك التذاكر
+   ===================================================================== */
+const BoothAPI = { setTicket:()=>{} };
+function buildBooth(){
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 120);
+  scene.background = new THREE.Color(0x1A070C);
+  scene.add(new THREE.HemisphereLight(0x6B2A3A, 0x12060A, 0.95));
+
+  /* حيطة الشباك */
+  const wallMat = new THREE.MeshStandardMaterial({color:0x380B16, roughness:0.92});
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(12,7,0.5), wallMat);
+  wall.position.set(0, 3.2, -1.4); scene.add(wall);
+
+  /* فتحة الشباك */
+  const opening = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.9),
+    new THREE.MeshBasicMaterial({color:0x12060A}));
+  opening.position.set(0, 2.15, -1.12); scene.add(opening);
+
+  /* إطار خشب */
+  const frameMat = new THREE.MeshStandardMaterial({color:0xE9C58C, roughness:0.55, metalness:0.4});
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.5,0.22,0.3), frameMat); topBar.position.set(0,3.22,-1.05); scene.add(topBar);
+  const botBar = new THREE.Mesh(new THREE.BoxGeometry(3.5,0.22,0.3), frameMat); botBar.position.set(0,1.12,-1.05); scene.add(botBar);
+  [-1.75,1.75].forEach(x=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.3,0.3),frameMat); b.position.set(x,2.17,-1.05); scene.add(b); });
+
+  /* لمبة معلقة */
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.55,0.5,18,1,true),
+    new THREE.MeshStandardMaterial({color:0x2B0710, roughness:0.8, side:THREE.DoubleSide}));
+  shade.position.set(0, 3.9, -0.5); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16,12,12),
+    new THREE.MeshStandardMaterial({color:0xFFE9C4, emissive:0xFFC978, emissiveIntensity:3.4}));
+  bulb.position.set(0, 3.66, -0.5); scene.add(bulb);
+  const lamp = new THREE.PointLight(0xFFCFA0, 16, 14, 2); lamp.position.set(0, 3.5, -0.4); scene.add(lamp);
+
+  /* الكونتر */
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 1.6),
+    new THREE.MeshStandardMaterial({color:0x4A0F1C, roughness:0.85}));
+  counter.position.set(0, 0.52, 0.9); scene.add(counter);
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.12, 1.9),
+    new THREE.MeshStandardMaterial({color:0xF7ECDD, roughness:0.5, metalness:0.08}));
+  counterTop.position.set(0, 1.09, 0.9); scene.add(counterTop);
+
+  /* لافتة تذاكر */
+  const signTex = textPlate({w:900,h:240,bg:'#4A0F1C',color:'#F7ECDD',lines:['تذاكر · TICKETS'],
+    font:'700 96px Cairo, Amiri, sans-serif', letter:4});
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.7),
+    new THREE.MeshBasicMaterial({map:signTex, toneMapped:false}));
+  sign.position.set(0, 4.75, -1.05); scene.add(sign);
+
+  /* التذكرة */
+  const ticketMat = new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:0.75, metalness:0.02});
+  const ticket = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.08), ticketMat);
+  ticket.position.set(0, 1.55, -1.0);
+  ticket.visible = false;
+  scene.add(ticket);
+
+  BoothAPI.setTicket = (name, dateStr)=>{
+    const tex = ticketTexture(name, dateStr);
+    ticketMat.map = tex; ticketMat.needsUpdate = true;
+    ticket.visible = true;
+    ticket.position.set(0, 1.55, -1.0);
+    ticket.rotation.set(-0.35, 0, 0);
+    tween(ticket.position, {z: 1.35, y: 1.42}, 1.25);
+    tween(ticket.rotation, {x: -0.12, y: 0.03}, 1.25);
+    Sound.blip(660, 0.2, 'triangle', 0.18);
+    setTimeout(()=>Sound.blip(990, 0.18, 'triangle', 0.12), 140);
+  };
+
+  let t = 0;
+  const update = (dt)=>{
+    t += dt;
+    lamp.intensity = 15 + Math.sin(t*2.1)*0.7 + Math.sin(t*7.3)*0.25;
+    bulb.material.emissiveIntensity = 3.1 + Math.sin(t*2.1)*0.25;
+    const st = stages.booth;
+    camera.position.y = st.base.y + Math.sin(t*0.6)*0.012;
+    camera.position.x = st.base.x + Math.sin(t*0.35)*0.06;
+    camera.lookAt(st.look[0], st.look[1], st.look[2]);
+  };
+  addStage('booth', scene, camera, update, {width:4.7, height:5.0, look:[0, 2.0, 0.4], camY:2.0});
+}
+
+function ticketTexture(name, dateStr){
+  const w=1280, h=560, cv = makeCanvas(w,h), ctx = cv.getContext('2d');
+  ctx.direction = 'rtl';
+  ctx.fillStyle = '#F7ECDD'; ctx.fillRect(0,0,w,h);
+
+  /* شريط علوي */
+  ctx.fillStyle = '#4A0F1C'; ctx.fillRect(0,0,w,104);
+  ctx.fillStyle = '#F7ECDD'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font = '700 50px Amiri, Georgia, serif';
+  ctx.fillText(CUSTOMIZATION.venue + '  ·  ' + CUSTOMIZATION.brand, w/2 - 60, 54);
+
+  /* الاسم */
+  ctx.fillStyle = '#4A0F1C';
+  ctx.font = '700 132px Amiri, Georgia, serif';
+  ctx.fillText(name, w/2 - 60, 232);
+
+  /* التاريخ */
+  ctx.fillStyle = '#6B1128';
+  ctx.font = '400 52px Cairo, sans-serif';
+  ctx.fillText(dateStr, w/2 - 60, 336);
+
+  /* مقعد + رقم */
+  ctx.fillStyle = '#8A2E3F';
+  ctx.font = '400 38px Cairo, sans-serif';
+  ctx.fillText('مقعد ' + CUSTOMIZATION.seatLabel + '  ·  قاعة ١  ·  ' + '٨:٣٠ مساءً', w/2 - 60, 404);
+
+  /* خط القطع */
+  ctx.strokeStyle = 'rgba(74,15,28,.4)'; ctx.lineWidth = 3; ctx.setLineDash([12,16]);
+  ctx.beginPath(); ctx.moveTo(w-330, 16); ctx.lineTo(w-330, h-16); ctx.stroke(); ctx.setLineDash([]);
+  /* حزوز القطع */
+  ctx.fillStyle = 'rgba(74,15,28,.55)';
+  for(let y=30;y<h-20;y+=34){ ctx.beginPath(); ctx.arc(w-330, y, 4, 0, Math.PI*2); ctx.fill(); }
+
+  /* الكعب */
+  ctx.save();
+  ctx.translate(w-165, h/2); ctx.rotate(-Math.PI/2);
+  ctx.fillStyle = '#4A0F1C'; ctx.font = '700 40px Cairo, sans-serif'; ctx.textAlign='center';
+  ctx.fillText(CUSTOMIZATION.ticketNo + '  ·  ADMIT ONE', 0, 0);
+  ctx.restore();
+
+  /* زخرفة */
+  ctx.strokeStyle = 'rgba(201,139,155,.8)'; ctx.lineWidth = 4;
+  roundRect(ctx, 26, 128, w-382, h-156, 18); ctx.stroke();
+
+  return toTexture(cv);
+}
+
+/* =====================================================================
+   ٤) السناكس
+   ===================================================================== */
+const SnacksAPI = { pop:()=>{} };
+function buildSnacks(){
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 80);
+  scene.background = new THREE.Color(0x1E0810);
+  scene.add(new THREE.HemisphereLight(0x7A3040, 0x140609, 1.05));
+  const warm = new THREE.PointLight(0xFFCFA0, 20, 12, 2); warm.position.set(0.4, 3.0, 1.4); scene.add(warm);
+  const rose = new THREE.PointLight(0xE9A7B7, 10, 10, 2); rose.position.set(-1.8, 1.8, 1.6); scene.add(rose);
+
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.0, 1.8),
+    new THREE.MeshStandardMaterial({color:0x3E0D1B, roughness:0.9}));
+  counter.position.set(0, 0.5, -0.3); scene.add(counter);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.1, 2.0),
+    new THREE.MeshStandardMaterial({color:0xF7ECDD, roughness:0.45, metalness:0.1}));
+  top.position.set(0, 1.05, -0.3); scene.add(top);
+
+  /* علبة الفشار */
+  const stripeCv = makeCanvas(512,128), sctx = stripeCv.getContext('2d');
+  sctx.fillStyle = '#F7ECDD'; sctx.fillRect(0,0,512,128);
+  sctx.fillStyle = '#C9455F';
+  for(let i=0;i<16;i++) sctx.fillRect(i*32 + 6, 0, 16, 128);
+  const stripes = toTexture(stripeCv);
+  stripes.wrapS = THREE.RepeatWrapping; stripes.repeat.x = 1;
+
+  const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 1.0, 26, 1, true),
+    new THREE.MeshStandardMaterial({map:stripes, roughness:0.75, side:THREE.DoubleSide}));
+  tub.position.set(-0.85, 1.6, 0); scene.add(tub);
+
+  const popMat = new THREE.MeshStandardMaterial({color:0xF6E2B8, roughness:0.95});
+  const kernels = [];
+  for(let i=0;i<26;i++){
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.085 + Math.random()*0.03, 8, 8), popMat);
+    const a = Math.random()*Math.PI*2, r = Math.random()*0.44;
+    k.position.set(-0.85 + Math.cos(a)*r, 2.06 + Math.random()*0.1, Math.sin(a)*r*0.9);
+    k.userData = {home: k.position.clone(), phase: Math.random()*Math.PI*2};
+    scene.add(k); kernels.push(k);
+  }
+
+  /* الكوباية */
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.25, 0.95, 24),
+    new THREE.MeshStandardMaterial({color:0xF7ECDD, roughness:0.5, metalness:0.05}));
+  cup.position.set(0.85, 1.58, 0.1); scene.add(cup);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.33, 0.2, 24),
+    new THREE.MeshStandardMaterial({color:0xC9455F, roughness:0.6}));
+  band.position.set(0.85, 1.72, 0.1); scene.add(band);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 24),
+    new THREE.MeshStandardMaterial({color:0x2B0710, roughness:0.6}));
+  lid.position.set(0.85, 2.08, 0.1); scene.add(lid);
+  const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 10),
+    new THREE.MeshStandardMaterial({color:0xE9A7B7, roughness:0.5}));
+  straw.position.set(0.95, 2.34, 0.1); straw.rotation.z = -0.22; scene.add(straw);
+
+  /* لافتة */
+  const signTex = textPlate({w:900,h:220,bg:'#4A0F1C',color:'#F7ECDD',lines:['سناكس · SNACKS'],
+    font:'700 92px Cairo, Amiri, sans-serif', letter:3});
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5,0.62),
+    new THREE.MeshBasicMaterial({map:signTex, toneMapped:false}));
+  sign.position.set(0, 3.1, -1.1); scene.add(sign);
+
+  let popping = 0;
+  SnacksAPI.pop = ()=>{
+    popping = 1.6;
+    Sound.pop();
+    setTimeout(()=>Sound.pop(), 110);
+    setTimeout(()=>Sound.pop(), 240);
+    tween(cup.position, {y: cup.position.y + 0.04}, 0.12);
+  };
+
+  let t = 0;
+  const update = (dt)=>{
+    t += dt;
+    popping = Math.max(0, popping - dt);
+    kernels.forEach((k,i)=>{
+      const ph = k.userData.phase;
+      if(popping > 0){
+        const burst = Math.sin((1.6 - popping) * 9 + ph) * 0.12 * popping;
+        k.position.y = k.userData.home.y + Math.abs(burst)*2.2;
+        k.position.x = k.userData.home.x + Math.sin(t*7 + ph)*0.05;
+      } else {
+        k.position.y += (k.userData.home.y - k.position.y) * Math.min(1, dt*6);
+        k.position.x += (k.userData.home.x - k.position.x) * Math.min(1, dt*6);
+      }
+    });
+    cup.rotation.z = Math.sin(t*0.9)*0.02;
+    straw.rotation.z = -0.22 + Math.sin(t*1.1)*0.03;
+    const st = stages.snacks;
+    camera.position.x = st.base.x + Math.sin(t*0.4)*0.06;
+    camera.lookAt(st.look[0], st.look[1], st.look[2]);
+  };
+  addStage('snacks', scene, camera, update, {width:4.0, height:3.5, look:[0, 1.85, 0], camY:1.9});
+}
+
+/* =====================================================================
+   ٥) القاعة والمقاعد
+   ===================================================================== */
+const HallAPI = { reset:()=>{}, onSeat:()=>{}, sitTo:()=>{}, dim:()=>{}, selected:null };
+function buildHall(){
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0B0206, 0.028);
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 160);
+  scene.background = new THREE.Color(0x0C0308);
+
+  const amb = new THREE.HemisphereLight(0x5A2233, 0x0A0206, 1.0); scene.add(amb);
+  const keyLight = new THREE.PointLight(0xFFC48A, 34, 34, 2); keyLight.position.set(0, 7.5, 5); scene.add(keyLight);
+  const wallLightL = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightL.position.set(-4.5, 3.4, 3); scene.add(wallLightL);
+  const wallLightR = new THREE.PointLight(0xE9A7B7, 14, 20, 2); wallLightR.position.set(4.5, 3.4, 3); scene.add(wallLightR);
+  const screenLight = new THREE.PointLight(0xFFE9C4, 26, 30, 2); screenLight.position.set(0, 3.0, -7.2); scene.add(screenLight);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 34),
+    new THREE.MeshStandardMaterial({color:0x1E050B, roughness:0.95}));
+  floor.rotation.x = -Math.PI/2; scene.add(floor);
+
+  const wallMat = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
+  [-11, 11].forEach(x=>{
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 44), wallMat);
+    w.position.set(x, 4.5, 0); scene.add(w);
+  });
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 0.6), wallMat);
+  backWall.position.set(0, 4.5, 20); scene.add(backWall);
+
+  /* الشاشة */
+  const screenCv = makeCanvas(1024, 576);
+  const screenTex = toTexture(screenCv);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.96),
+    new THREE.MeshBasicMaterial({map:screenTex, toneMapped:false, color:0x9C9189}));
+  screen.position.set(0, 3.0, -8.6); scene.add(screen);
+  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(11.4, 6.7, 0.4),
+    new THREE.MeshStandardMaterial({color:0x12060A, roughness:0.9}));
+  screenFrame.position.set(0, 3.0, -8.85); scene.add(screenFrame);
+
+  const curtainMat = new THREE.MeshStandardMaterial({color:0x4A0F1C, roughness:1.0});
+  [-1,1].forEach(s=>{
+    const c = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.2, 0.3), curtainMat);
+    c.position.set(s*7.2, 3.6, -8.4); scene.add(c);
+  });
+
+  /* المقاعد */
+  const seatMat = new THREE.MeshStandardMaterial({color:0x6E1729, roughness:0.9});
+  const cushionMat = new THREE.MeshStandardMaterial({color:0x8A2036, roughness:0.85});
+  const seats = [], seatMeshes = [];
+  const ROWS = 4, COLS = 5;
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const x = (c - (COLS-1)/2) * 1.15;
+      const z = 0.5 + r*2.1;
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.95, 0.16), seatMat);
+      back.position.set(0, 0.78, -0.4); back.rotation.x = -0.08; g.add(back);
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.2, 0.78), cushionMat);
+      cushion.position.set(0, 0.45, -0.02); g.add(cushion);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.42, 0.7), seatMat);
+      base.position.set(0, 0.2, -0.02); g.add(base);
+      [-0.5, 0.5].forEach(sx=>{
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.66), seatMat);
+        arm.position.set(sx, 0.56, -0.02); g.add(arm);
+      });
+      const idx = r*COLS + c;
+      const seatInfo = {group:g, cushion, back, id: String.fromCharCode(65+r) + (c+1), taken: idx === 12};
+      g.userData.seat = seatInfo;
+      cushion.userData.seat = seatInfo;
+      back.userData.seat = seatInfo;
+      if(seatInfo.taken){
+        cushion.material = new THREE.MeshStandardMaterial({color:0x2A0710, roughness:0.95});
+        back.material = cushion.material;
+      }
+      seatMeshes.push(cushion, back);
+      seats.push(seatInfo);
+      scene.add(g);
+    }
+  }
+
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(16, 24),
+    new THREE.MeshStandardMaterial({color:0x3A0C18, roughness:1.0}));
+  rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.005, 0); scene.add(rug);
+  const aisle = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 30),
+    new THREE.MeshStandardMaterial({color:0x2E0812, roughness:1.0}));
+  aisle.rotation.x = -Math.PI/2; aisle.position.set(0, 0.012, 2); scene.add(aisle);
+
+  let dimAmount = 0, dimTarget = 0;
+  HallAPI.dim = (cb)=>{ dimTarget = 1; setTimeout(()=>{ if(cb) cb(); }, 2300); };
+  HallAPI.reset = ()=>{
+    dimAmount = 0; dimTarget = 0; HallAPI.selected = null; HallAPI.sitting = false;
+    seats.forEach(s=>{ if(!s.taken) s.cushion.material = cushionMat; });
+    frameStage(stages.hall);
+  };
+  HallAPI.seats = seats;
+  /* لمعة الشاشة قبل ما يبدأ العرض */
+  (function idleScreen(){
+    const c = screenCv, x = c.getContext('2d');
+    const g = x.createRadialGradient(c.width/2, c.height*0.52, 20, c.width/2, c.height*0.52, c.width*0.62);
+    g.addColorStop(0,'#F7ECDD'); g.addColorStop(0.35,'#E9C58C'); g.addColorStop(0.75,'#8A2E3F'); g.addColorStop(1,'#2A0710');
+    x.fillStyle = g; x.fillRect(0,0,c.width,c.height);
+    x.fillStyle = 'rgba(74,15,28,.85)'; x.textAlign='center'; x.textBaseline='middle';
+    x.font = '700 74px Amiri, Georgia, serif';
+    x.fillText(CUSTOMIZATION.brand, c.width/2, c.height*0.47);
+    x.font = '400 30px Cairo, sans-serif';
+    x.fillStyle = 'rgba(74,15,28,.7)';
+    x.fillText(CUSTOMIZATION.venue + '  ·  ' + CUSTOMIZATION.filmTitle, c.width/2, c.height*0.62);
+    screenTex.needsUpdate = true;
+  })();
+  HallAPI.screenTex = screenTex;
+  HallAPI.screenCanvas = screenCv;
+  HallAPI.camera = camera;
+
+  let t = 0;
+  const update = (dt)=>{
+    t += dt;
+    dimAmount += (dimTarget - dimAmount) * Math.min(1, dt*1.1);
+    const k = 1 - dimAmount*0.94;
+    amb.intensity = 1.0*k;
+    keyLight.intensity = 34*k;
+    wallLightL.intensity = 14*k;
+    wallLightR.intensity = 14*k;
+    screenLight.intensity = 26*(0.4 + 0.6*k);
+    if(!HallAPI.sitting){
+      const st = stages.hall;
+      camera.position.y = st.base.y + Math.sin(t*0.5)*0.03;
+      camera.lookAt(st.look[0], st.look[1], st.look[2]);
+    }
+  };
+  addStage('hall', scene, camera, update, {width:6.2, height:8.6, look:[0, 2.15, -2.5], camY:2.7});
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  HallAPI.pick = (clientX, clientY)=>{
+    const rect = canvas.getBoundingClientRect();
+    ndc.x = ((clientX - rect.left)/rect.width)*2 - 1;
+    ndc.y = -((clientY - rect.top)/rect.height)*2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(seatMeshes, false);
+    for(const h of hits){
+      const s = h.object.userData.seat;
+      if(s && !s.taken) return s;
+    }
+    return null;
+  };
+
+  HallAPI.onSeat = (seat)=>{
+    HallAPI.selected = seat;
+    seats.forEach(s=>{ if(!s.taken) s.cushion.material = cushionMat; });
+    seat.cushion.material = new THREE.MeshStandardMaterial({color:0xE9A7B7, emissive:0xE9A7B7, emissiveIntensity:0.9, roughness:0.5});
+    Sound.blip(720, 0.1, 'sine', 0.14);
+  };
+
+  HallAPI.sitTo = (seat, done)=>{
+    HallAPI.sitting = true;
+    const target = new THREE.Vector3(seat.group.position.x, 1.3, seat.group.position.z + 0.44);
+    const look = new THREE.Vector3(0, 2.6, -8.6);
+    const start = camera.position.clone();
+    const obj = {p:0};
+    tween(obj, {p:1}, 2.0, ()=>{ if(done) done(); });
+    const tick = ()=>{
+      const e = easeInOutCubic(clamp(obj.p,0,1));
+      camera.position.lerpVectors(start, target, e);
+      camera.lookAt(look);
+      if(obj.p < 1) requestAnimationFrame(tick);
+    };
+    tick();
+  };
+}
+
+/* =====================================================================
+   ٦) العد التنازلي + الفيديو + الربط
+   ===================================================================== */
+const film = document.getElementById('film');
+const ending = document.getElementById('ending');
+const skipBtn = document.getElementById('skipBtn');
+const soundBtn = document.getElementById('soundBtn');
+const soundLabel = document.getElementById('soundLabel');
+const hintEl = document.getElementById('hint');
+
+let hintTimer = 0;
+function hint(msg, ms=2400){
+  hintEl.textContent = msg; hintEl.classList.add('show');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(()=>hintEl.classList.remove('show'), ms);
+}
+
+const fmtDate = (()=>{
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {day:'numeric', month:'long', year:'numeric'})
+      .format(new Date(CUSTOMIZATION.occasionDate + 'T20:00:00'));
+  } catch(e){ return CUSTOMIZATION.occasionDate; }
+})();
+
+function drawLeader(number, progress){
+  const cv = HallAPI.screenCanvas, ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, cx = W/2, cy = H/2, R = Math.min(W,H)*0.34;
+  ctx.fillStyle = '#160710'; ctx.fillRect(0,0,W,H);
+
+  /* شبكة خفيفة */
+  ctx.strokeStyle = 'rgba(233,167,183,.16)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(cx, H-20); ctx.moveTo(20, cy); ctx.lineTo(W-20, cy); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R*1.22, 0, Math.PI*2); ctx.stroke();
+
+  /* قرص */
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2);
+  ctx.fillStyle = '#F3E4CE'; ctx.fill();
+
+  /* المسحة اللي بتلف */
+  const frac = Math.max(0, Math.min(1, progress/5));
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, R, -Math.PI/2, -Math.PI/2 + Math.PI*2*frac);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(201,69,95,.30)'; ctx.fill();
+
+  /* الرقم */
+  if(number > 0){
+    ctx.fillStyle = '#4A0F1C'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font = '700 ' + Math.round(R*0.95) + 'px Amiri, Georgia, serif';
+    ctx.fillText(String(number), cx, cy + R*0.06);
+  }
+
+  /* نص صغير */
+  ctx.fillStyle = 'rgba(247,236,221,.65)'; ctx.textAlign = 'center';
+  ctx.font = '400 24px Cairo, sans-serif';
+  ctx.fillText(CUSTOMIZATION.brand + '  ·  PICTURE START', cx, H - 46);
+  ctx.font = '400 20px Cairo, sans-serif';
+  ctx.fillStyle = 'rgba(247,236,221,.4)';
+  ctx.fillText('1.85 : 1  ·  ' + CUSTOMIZATION.venue, cx, 46);
+
+  HallAPI.screenTex.needsUpdate = true;
+}
+
+const Countdown = {
+  active:false, t:0, lastTick:99,
+  start(){ this.active = true; this.t = 0; this.lastTick = 99; drawLeader(5, 0); },
+  stop(){ this.active = false; },
+  update(dt){
+    if(!this.active) return;
+    this.t += dt;
+    const remain = Math.max(0, 5 - this.t);
+    const n = Math.ceil(remain);
+    if(n !== this.lastTick && n > 0){ this.lastTick = n; Sound.blip(1320, 0.07, 'square', 0.12); }
+    drawLeader(n, this.t);
+    if(remain <= 0){ this.active = false; playFilm(); }
+  }
+};
+
+function playFilm(){
+  film.src = CUSTOMIZATION.videoUrl;
+  film.muted = !Sound.on;
+  film.classList.add('on');
+  const p = film.play();
+  if(p && p.catch) p.catch(()=>{ hint('الفيديو مش بيشتغل — جرّبي زرار الصوت', 3000); });
+}
+film.addEventListener('ended', showEnding);
+film.addEventListener('error', ()=>{ hint('مفيش فيديو في placeholder.mp4', 3200); showEnding(); });
+
+function showEnding(){
+  film.pause();
+  film.classList.remove('on');
+  ending.classList.add('on');
+  skipBtn.hidden = true;
+  document.getElementById('endingLine').textContent = CUSTOMIZATION.closingLine;
+  document.getElementById('endingSig').textContent = CUSTOMIZATION.signature;
+  Sound.blip(523.25, 1.2, 'sine', 0.16);
+  setTimeout(()=>Sound.blip(659.25, 1.4, 'sine', 0.13), 160);
+  setTimeout(()=>Sound.blip(783.99, 1.8, 'sine', 0.10), 340);
+}
+document.getElementById('replayBtn').addEventListener('click', ()=>location.reload());
+
+/* ---------------- الأزرار والانتقالات ---------------- */
+const panels = {
+  entry: document.getElementById('panel-entry'),
+  ticket: document.getElementById('panel-ticket'),
+  snacks: document.getElementById('panel-snacks'),
+  hall: document.getElementById('panel-hall')
+};
+function showPanel(name){
+  for(const k in panels) panels[k].classList.toggle('gone', k !== name);
+}
+
+function updateSoundLabel(){
+  soundLabel.textContent = Sound.on ? 'الصوت شغال' : 'الصوت مقفول';
+  soundBtn.classList.toggle('off', !Sound.on);
+}
+soundBtn.addEventListener('click', ()=>{
+  Sound.init();
+  Sound.setOn(!Sound.on);
+  updateSoundLabel();
+  if(film.classList.contains('on')) film.muted = !Sound.on;
+});
+
+document.getElementById('dateNote').textContent = 'التاريخ على التذكرة: ' + fmtDate;
+document.getElementById('nameInput').value = CUSTOMIZATION.herName;
+document.getElementById('endingLine').textContent = CUSTOMIZATION.closingLine;
+document.getElementById('endingSig').textContent = CUSTOMIZATION.signature;
+
+document.getElementById('enterBtn').addEventListener('click', ()=>{
+  Sound.init(); Sound.setOn(true); updateSoundLabel();
+  showStage('booth'); showPanel('ticket');
+  skipBtn.hidden = false;
+  hint('تذكرة واحدة بس، على اسمك');
+});
+
+let ticketStep = 0;
+document.getElementById('ticketBtn').addEventListener('click', ()=>{
+  if(ticketStep === 0){
+    const typed = (document.getElementById('nameInput').value || '').trim();
+    const name = typed || CUSTOMIZATION.herName;
+    BoothAPI.setTicket(name, fmtDate);
+    ticketStep = 1;
+    document.getElementById('ticketBtn').textContent = 'كمّلي للسناكس';
+    document.querySelector('#panel-ticket .kicker').textContent = 'التذكرة في إيدك';
+    document.querySelector('#panel-ticket h1').textContent = 'أهلًا ' + name;
+    hint('مسكي تذكرتك');
+  } else {
+    showStage('snacks'); showPanel('snacks');
+  }
+});
+
+let snacksStep = 0;
+document.getElementById('snacksBtn').addEventListener('click', ()=>{
+  if(snacksStep === 0){
+    SnacksAPI.pop(); snacksStep = 1;
+    document.getElementById('snacksBtn').textContent = 'كمّلي للقاعة';
+    hint('بالهنا والشفا');
+  } else {
+    goHall();
+  }
+});
+document.getElementById('snacksSkip').addEventListener('click', ()=>goHall());
+
+function goHall(){
+  showStage('hall');
+  HallAPI.reset();
+  showPanel('hall');
+  skipBtn.hidden = true;
+  document.getElementById('hallHint').textContent = 'دوسي على أي مقعد فاضي.';
+  document.getElementById('sitBtn').disabled = true;
+  setTimeout(()=>hint('اختاري مقعدك'), 500);
+}
+
+document.getElementById('sitBtn').addEventListener('click', ()=>{
+  const seat = HallAPI.selected;
+  if(!seat) return;
+  showPanel(null);
+  HallAPI.sitTo(seat, ()=>{
+    HallAPI.dim(()=>{ Countdown.start(); });
+  });
+});
+
+skipBtn.addEventListener('click', ()=>{
+  if(current === stages.facade){ showStage('booth'); showPanel('ticket'); hint('اتخطّت المقدمة'); }
+  else if(current === stages.booth){ showStage('snacks'); showPanel('snacks'); }
+  else if(current === stages.snacks){ goHall(); }
+});
+
+canvas.addEventListener('pointerdown', (e)=>{
+  if(current === stages.hall && !HallAPI.sitting){
+    const seat = HallAPI.pick(e.clientX, e.clientY);
+    if(seat){
+      HallAPI.onSeat(seat);
+      document.getElementById('sitBtn').disabled = false;
+      document.getElementById('hallHint').textContent = 'مقعد ' + seat.id + ' ليكي لوحدك.';
+    }
+  }
+});
+
+/* ---------------- اللوب ---------------- */
+let last = performance.now();
+let frames = 0;
+function loop(now){
+  const dt = Math.min(0.2, (now - last)/1000);
+  last = now;
+  frames++;
+  try {
+    stepTweens(dt);
+    if(current && current.update) current.update(dt);
+    Countdown.update(dt);
+    if(current) renderer.render(current.scene, current.camera);
+  } catch(err){
+    console.error('frame error', err);
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- التشغيل ---------------- */
+let booted = false;
+function boot(){
+  if(booted) return;
+  booted = true;
+  buildFacade(); buildBooth(); buildSnacks(); buildHall();
+  showStage('facade'); showPanel('entry');
+  resize();
+  updateSoundLabel();
+  requestAnimationFrame(loop);
+  setTimeout(()=>document.getElementById('loader').classList.add('gone'), 350);
+}
+if(document.fonts && document.fonts.ready){
+  document.fonts.ready.then(boot);
+  setTimeout(boot, 2200);
+} else {
+  boot();
+}
+</script>
+</body>
+</html>
