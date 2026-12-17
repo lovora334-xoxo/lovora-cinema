@@ -54,6 +54,7 @@
   .panel h1{margin:0;font-family:var(--display-font);font-weight:700;
     font-size:clamp(30px,9vw,46px);letter-spacing:.12em;color:var(--cream);
     text-shadow:0 2px 24px rgba(233,167,183,.35)}
+  #panel-ticket.hasCard .kicker{opacity:0}
   .panel .kicker{margin:0;font-size:11px;letter-spacing:.34em;text-transform:uppercase;
     color:var(--rose);opacity:.9}
   .panel p{margin:0;font-size:14.5px;line-height:1.75;color:rgba(247,236,221,.82);max-width:34ch;font-weight:300}
@@ -77,7 +78,7 @@
   .note{font-size:12px;color:rgba(247,236,221,.55);letter-spacing:.04em}
 
   /* ticket overlay */
-  #ticketCard{position:fixed;z-index:36;left:50%;top:39%;transform:translate(-50%,-50%) scale(.92);
+  #ticketCard{position:fixed;z-index:36;left:50%;top:34%;transform:translate(-50%,-50%) scale(.92);
     width:min(340px,86vw);display:none;background:var(--cream);color:var(--burgundy);
     border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;opacity:0;
     transition:opacity .5s ease, transform .5s cubic-bezier(.2,.9,.3,1.2)}
@@ -863,7 +864,8 @@ function buildHall(){
     x.fillText(CUSTOMIZATION.brand, c.width/2, c.height*0.47);
     x.font = '400 30px Cairo, sans-serif';
     x.fillStyle = 'rgba(74,15,28,.7)';
-    x.fillText(CUSTOMIZATION.venue + '  ·  ' + CUSTOMIZATION.filmTitle, c.width/2, c.height*0.62);
+    x.direction = 'ltr';
+    x.fillText(CUSTOMIZATION.venue + '  ·  ' + CUSTOMIZATION.filmTitle, c.width/2, c.height*0.62, c.width*0.88);
     screenTex.needsUpdate = true;
   })();
   HallAPI.screenTex = screenTex;
@@ -981,6 +983,7 @@ function drawLeader(number, progress){
 
   /* نص صغير */
   ctx.fillStyle = 'rgba(247,236,221,.65)'; ctx.textAlign = 'center';
+  ctx.direction = 'ltr';
   ctx.font = '400 24px Cairo, sans-serif';
   ctx.fillText(CUSTOMIZATION.brand + '  ·  PICTURE START', cx, H - 46);
   ctx.font = '400 20px Cairo, sans-serif';
@@ -1072,6 +1075,7 @@ document.getElementById('ticketBtn').addEventListener('click', ()=>{
     document.getElementById('ticketBtn').textContent = 'كمّلي للسناكس';
     document.querySelector('#panel-ticket .kicker').textContent = 'التذكرة في إيدك';
     document.querySelector('#panel-ticket h1').textContent = 'أهلًا ' + name;
+    document.getElementById('panel-ticket').classList.add('hasCard');
     hint('مسكي تذكرتك');
   } else {
     hideTicket();
@@ -1080,6 +1084,7 @@ document.getElementById('ticketBtn').addEventListener('click', ()=>{
 });
 function hideTicket(){
   document.getElementById('ticketCard').classList.remove('in');
+  const tp=document.getElementById('panel-ticket'); if(tp) tp.classList.remove('hasCard');
 }
 
 let snacksStep = 0;
