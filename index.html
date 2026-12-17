@@ -76,6 +76,20 @@
   .ticket-form input:focus{border-color:var(--rose);background:rgba(247,236,221,.11)}
   .note{font-size:12px;color:rgba(247,236,221,.55);letter-spacing:.04em}
 
+  /* ticket overlay */
+  #ticketCard{position:fixed;z-index:36;left:50%;top:39%;transform:translate(-50%,-50%) scale(.92);
+    width:min(340px,86vw);display:none;background:var(--cream);color:var(--burgundy);
+    border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;opacity:0;
+    transition:opacity .5s ease, transform .5s cubic-bezier(.2,.9,.3,1.2)}
+  #ticketCard.in{display:block;opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #ticketCard .thead{background:var(--burgundy);color:var(--cream);padding:12px 16px;
+    font-size:12px;letter-spacing:.22em;text-align:center}
+  #ticketCard .tbody{padding:18px 20px 14px;text-align:center}
+  #ticketCard .tname{font-family:var(--display-font);font-size:34px;line-height:1.25;margin:2px 0 6px}
+  #ticketCard .tdate{font-size:15px;color:#6B1128}
+  #ticketCard .trow{display:flex;justify-content:space-between;gap:10px;margin-top:14px;
+    border-top:1px dashed rgba(74,15,28,.35);padding-top:12px;font-size:12px;letter-spacing:.06em;color:#8A2E3F}
+  #ticketCard .trow b{font-weight:700;color:var(--burgundy)}
   /* hint pill */
   #hint{position:fixed;z-index:35;left:50%;transform:translateX(-50%);
     bottom:calc(26px + env(safe-area-inset-bottom));padding:10px 18px;border-radius:999px;
@@ -159,6 +173,15 @@
   <button class="btn" id="sitBtn" disabled>اقعدي هنا</button>
 </section>
 
+<div id="ticketCard" dir="rtl">
+  <div class="thead" id="tHead">سينما لوفورا</div>
+  <div class="tbody">
+    <div class="tname" id="tName">حبيبتي</div>
+    <div class="tdate" id="tDate">٢٠ ديسمبر ٢٠٢٦</div>
+    <div class="trow"><span>مقعد <b id="tSeat">A-7</b></span><span>قاعة <b>١</b></span><span>٨:٣٠ مساءً</span></div>
+    <div class="trow"><span id="tNo">NO. 0042</span><span>ADMIT ONE</span></div>
+  </div>
+</div>
 <div id="hint"></div>
 <video id="film" playsinline preload="auto" crossorigin="anonymous"></video>
 <div id="ending">
@@ -221,6 +244,13 @@ function toTexture(cv){
   t.anisotropy = 4;
   return t;
 }
+/* بعض البلاطات بتترسم معكوسة على المستوى، بنلفّها أفقياً */
+function unmirror(tex){
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.repeat.x = -1;
+  tex.offset.x = 1;
+  return tex;
+}
 function roundRect(ctx,x,y,w,h,r){
   ctx.beginPath();
   ctx.moveTo(x+r,y);
@@ -235,14 +265,16 @@ function textPlate({w=1024,h=512,bg='#F7ECDD',color='#4A0F1C',lines=[],font='700
   const cv = makeCanvas(w,h), ctx = cv.getContext('2d');
   if(bg){ ctx.fillStyle = bg; ctx.fillRect(0,0,w,h); }
   if(border){ ctx.strokeStyle = border; ctx.lineWidth = Math.max(6,w*0.012); roundRect(ctx,w*0.04,h*0.06,w*0.92,h*0.88,w*0.03); ctx.stroke(); }
+  ctx.direction = 'ltr';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = color; ctx.font = font;
   if(glow){ ctx.shadowColor = glow; ctx.shadowBlur = w*0.05; }
   const n = lines.length, lh = h/(n+0.6);
+  const hasArabic = /[\u0600-\u06FF]/;
   lines.forEach((ln,i)=>{
     const y = h/2 + (i-(n-1)/2)*lh;
-    if(letter){ ctx.save(); drawSpaced(ctx, ln, w/2, y, letter); ctx.restore(); }
-    else ctx.fillText(ln, w/2, y);
+    if(letter && !hasArabic.test(ln)){ ctx.save(); drawSpaced(ctx, ln, w/2, y, letter); ctx.restore(); }
+    else { ctx.textAlign = 'center'; ctx.fillText(ln, w/2, y); }
   });
   return toTexture(cv);
 }
@@ -544,8 +576,8 @@ function buildBooth(){
   counterTop.position.set(0, 1.09, 0.9); scene.add(counterTop);
 
   /* لافتة تذاكر */
-  const signTex = textPlate({w:900,h:240,bg:'#4A0F1C',color:'#F7ECDD',lines:['تذاكر · TICKETS'],
-    font:'700 96px Cairo, Amiri, sans-serif', letter:4});
+  const signTex = textPlate({w:900,h:240,bg:'#4A0F1C',color:'#F7ECDD',lines:['شباك التذاكر'],
+    font:'700 96px Cairo, Amiri, sans-serif'});
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.7),
     new THREE.MeshBasicMaterial({map:signTex, toneMapped:false}));
   sign.position.set(0, 4.75, -1.05); scene.add(sign);
@@ -556,15 +588,16 @@ function buildBooth(){
   ticket.position.set(0, 1.55, -1.0);
   ticket.visible = false;
   scene.add(ticket);
+  ticket.renderOrder = -1;
 
   BoothAPI.setTicket = (name, dateStr)=>{
-    const tex = ticketTexture(name, dateStr);
-    ticketMat.map = tex; ticketMat.needsUpdate = true;
-    ticket.visible = true;
-    ticket.position.set(0, 1.55, -1.0);
-    ticket.rotation.set(-0.35, 0, 0);
-    tween(ticket.position, {z: 1.35, y: 1.42}, 1.25);
-    tween(ticket.rotation, {x: -0.12, y: 0.03}, 1.25);
+    const card = document.getElementById('ticketCard');
+    document.getElementById('tName').textContent = name;
+    document.getElementById('tDate').textContent = dateStr;
+    document.getElementById('tSeat').textContent = CUSTOMIZATION.seatLabel;
+    document.getElementById('tNo').textContent = CUSTOMIZATION.ticketNo;
+    document.getElementById('tHead').textContent = CUSTOMIZATION.venue;
+    card.classList.add('in');
     Sound.blip(660, 0.2, 'triangle', 0.18);
     setTimeout(()=>Sound.blip(990, 0.18, 'triangle', 0.12), 140);
   };
@@ -584,14 +617,14 @@ function buildBooth(){
 
 function ticketTexture(name, dateStr){
   const w=1280, h=560, cv = makeCanvas(w,h), ctx = cv.getContext('2d');
-  ctx.direction = 'rtl';
+  ctx.direction = 'ltr';
   ctx.fillStyle = '#F7ECDD'; ctx.fillRect(0,0,w,h);
 
   /* شريط علوي */
   ctx.fillStyle = '#4A0F1C'; ctx.fillRect(0,0,w,104);
   ctx.fillStyle = '#F7ECDD'; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.font = '700 50px Amiri, Georgia, serif';
-  ctx.fillText(CUSTOMIZATION.venue + '  ·  ' + CUSTOMIZATION.brand, w/2 - 60, 54);
+  ctx.fillText(CUSTOMIZATION.venue, w/2 - 60, 54);
 
   /* الاسم */
   ctx.fillStyle = '#4A0F1C';
@@ -606,7 +639,7 @@ function ticketTexture(name, dateStr){
   /* مقعد + رقم */
   ctx.fillStyle = '#8A2E3F';
   ctx.font = '400 38px Cairo, sans-serif';
-  ctx.fillText('مقعد ' + CUSTOMIZATION.seatLabel + '  ·  قاعة ١  ·  ' + '٨:٣٠ مساءً', w/2 - 60, 404);
+  ctx.fillText('مقعد ' + CUSTOMIZATION.seatLabel + '  ·  قاعة ١  ·  ٨:٣٠ مساءً', w/2 - 60, 404);
 
   /* خط القطع */
   ctx.strokeStyle = 'rgba(74,15,28,.4)'; ctx.lineWidth = 3; ctx.setLineDash([12,16]);
@@ -685,7 +718,7 @@ function buildSnacks(){
   straw.position.set(0.95, 2.34, 0.1); straw.rotation.z = -0.22; scene.add(straw);
 
   /* لافتة */
-  const signTex = textPlate({w:900,h:220,bg:'#4A0F1C',color:'#F7ECDD',lines:['سناكس · SNACKS'],
+  const signTex = textPlate({w:900,h:220,bg:'#4A0F1C',color:'#F7ECDD',lines:['سناكس'],
     font:'700 92px Cairo, Amiri, sans-serif', letter:3});
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5,0.62),
     new THREE.MeshBasicMaterial({map:signTex, toneMapped:false}));
