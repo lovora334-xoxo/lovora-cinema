@@ -389,7 +389,7 @@ function frameStage(st){
   const dW = (f.width/2) / tanH;
   const dH = (f.height/2) / tanV;
   const d = Math.max(dW, dH) * (f.margin || 1);
-  cam.position.set(f.look[0], f.camY, f.look[2] + d);
+  cam.position.set(f.look[0], f.camY, f.look[2] + d*(f.side || 1));
   cam.lookAt(f.look[0], f.look[1], f.look[2]);
   st.base = {x:cam.position.x, y:cam.position.y, z:cam.position.z};
   st.look = f.look;
@@ -888,11 +888,10 @@ function buildHall(){
   });
 
   /* المقاعد: قاعة كبيرة ٩ صفوف */
-  const SEAT_W = 1.04, ROW_DZ = 1.52, AISLE_W = 1.6;
-  const ROWS = 9, LEFT_N = 6, RIGHT_N = 7, COLS = LEFT_N + RIGHT_N, N = ROWS*COLS;
+  const SEAT_W = 1.04, ROW_DZ = 1.52;
+  const ROWS = 9, COLS = 13, N = ROWS*COLS;
   const xs = [];
-  for(let i=0;i<LEFT_N;i++)  xs.push(-(AISLE_W/2) - (LEFT_N - i - 0.5)*SEAT_W);
-  for(let i=0;i<RIGHT_N;i++) xs.push( (AISLE_W/2) + (i + 0.5)*SEAT_W);
+  for(let c=0;c<COLS;c++) xs.push((c - (COLS-1)/2) * SEAT_W);
   const rowZ = r => 0.8 + r*ROW_DZ;
 
   const velvetMat = new THREE.MeshPhysicalMaterial({color:0xFFFFFF, roughness:0.9,
@@ -950,12 +949,9 @@ function buildHall(){
   baseIM.instanceMatrix.needsUpdate = true; armIM.instanceMatrix.needsUpdate = true;
 
   /* سجادة وممر */
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(16.5, 30),
-    new THREE.MeshStandardMaterial({color:0x3A0C18, roughness:0.8, metalness:0.1}));
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(17, 30),
+    new THREE.MeshStandardMaterial({color:0x3A0C18, roughness:0.62, metalness:0.16}));
   rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.005, 2); rug.receiveShadow = true; scene.add(rug);
-  const aisle = new THREE.Mesh(new THREE.PlaneGeometry(AISLE_W, 26),
-    new THREE.MeshStandardMaterial({color:0x2E0812, roughness:0.55, metalness:0.2}));
-  aisle.rotation.x = -Math.PI/2; aisle.position.set(0, 0.014, 2); scene.add(aisle);
 
   let dimAmount = 0, dimTarget = 0;
   HallAPI.dim = (cb)=>{
@@ -1015,7 +1011,7 @@ function buildHall(){
       camera.lookAt(st.look[0], st.look[1], st.look[2]);
     }
   };
-  addStage('hall', scene, camera, update, {width:8.5, height:9.0, look:[0, 2.35, -2.0], camY:4.6});
+  addStage('hall', scene, camera, update, {width:6.2, height:6.0, look:[0, 0.55, 6.2], camY:3.5, side:-1});
 
   const ndc = new THREE.Vector2();
   HallAPI.pick = (clientX, clientY)=>{
