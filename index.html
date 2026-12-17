@@ -536,7 +536,7 @@ function buildFacade(){
     const l = new THREE.PointLight(0xFFB877, 16, 18, 2); l.position.set(x, 4.5, 5.2); scene.add(l);
   });
 
-  let t = 0;
+  let t = 0, lookTgt = null;
   const update = (dt)=>{
     t += dt;
     for(const b of bulbs){
@@ -622,7 +622,7 @@ function buildBooth(){
     setTimeout(()=>Sound.blip(990, 0.18, 'triangle', 0.12), 140);
   };
 
-  let t = 0;
+  let t = 0, lookTgt = null;
   const update = (dt)=>{
     t += dt;
     lamp.intensity = 15 + Math.sin(t*2.1)*0.7 + Math.sin(t*7.3)*0.25;
@@ -753,7 +753,7 @@ function buildSnacks(){
     tween(cup.position, {y: cup.position.y + 0.04}, 0.12);
   };
 
-  let t = 0;
+  let t = 0, lookTgt = null;
   const update = (dt)=>{
     t += dt;
     popping = Math.max(0, popping - dt);
@@ -1009,7 +1009,7 @@ function buildHall(){
   };
   HallAPI.reset = ()=>{
     dimAmount = 0; dimTarget = 0; HallAPI.selected = null; HallAPI.sitting = false;
-    seatMark.visible = false; seatMark.material.opacity = 0;
+    seatMark.visible = false; seatMark.material.opacity = 0; lookTgt = null;
     seats.forEach(s=>{ laySeat(s, false); });
     frameStage(stages.hall);
   };
@@ -1033,7 +1033,7 @@ function buildHall(){
   HallAPI.screenCanvas = screenCv;
   HallAPI.camera = camera;
 
-  let t = 0;
+  let t = 0, lookTgt = null;
   const update = (dt)=>{
     t += dt;
     dimAmount += (dimTarget - dimAmount) * Math.min(1, dt*1.1);
@@ -1062,7 +1062,12 @@ function buildHall(){
     if(!HallAPI.sitting){
       const st = stages.hall;
       camera.position.y = st.base.y + Math.sin(t*0.5)*0.03;
-      camera.lookAt(st.look[0], st.look[1], st.look[2]);
+      if(!lookTgt) lookTgt = new THREE.Vector3(st.look[0], st.look[1], st.look[2]);
+      const goal = HallAPI.selected
+        ? new THREE.Vector3(HallAPI.selected.x*0.72, 1.45, HallAPI.selected.z*0.72 + 1.9)
+        : new THREE.Vector3(st.look[0], st.look[1], st.look[2]);
+      lookTgt.lerp(goal, Math.min(1, dt*3.0));
+      camera.lookAt(lookTgt.x, lookTgt.y, lookTgt.z);
     }
   };
   addStage('hall', scene, camera, update, {width:5.2, height:3.8, look:[0, 1.05, 7.2], camY:2.8, side:-1});
