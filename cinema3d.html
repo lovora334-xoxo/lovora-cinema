@@ -242,9 +242,9 @@
 <div id="ticketCard" dir="rtl">
   <div class="thead" id="tHead">سينما لوفورا</div>
   <div class="tbody">
-    <div class="tname" id="tName">حبيبتي</div>
-    <div class="tdate" id="tDate">٢٠ ديسمبر ٢٠٢٦</div>
-    <div class="trow"><span>مقعد <b id="tSeat">A-7</b></span><span>قاعة <b>١</b></span><span>٨:٣٠ مساءً</span></div>
+    <div class="tname" id="tName"></div>
+    <div class="tdate" id="tDate"></div>
+    <div class="trow"><span id="tSeatRow">مقعد <b id="tSeat"></b></span><span id="tHallRow">قاعة <b id="tHall"></b></span><span id="tShowRow"></span></div>
     <div class="trow"><span id="tNo">NO. 0042</span><span>ADMIT ONE</span></div>
   </div>
 </div>
@@ -254,7 +254,7 @@
 <button id="filmSound" hidden>الصوت مقفول · دوس تشغّله</button>
 <div id="ending">
   <p class="line" id="endingLine">A Little Love, Forever.</p>
-  <p class="sig" id="endingSig">من آدم</p>
+  <p class="sig" id="endingSig"></p>
   <button class="btn ghost" id="replayBtn">من الأول</button>
   <p class="small">سينما لوفورا · عرض خاص</p>
 </div>
@@ -267,19 +267,33 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const CUSTOMIZATION = {
   brand:        'LOVORA',
-  yourName:     'آدم',
-  herName:      'حبيبتي',            // الاسم اللي بيتكتب على التذكرة (يتغير من الفورم كمان)
-  occasionDate: '2026-12-20',        // تاريخ الليلة
+  yourName:     '',                  // اسم اللي بيهدي — بيتحدد لكل أوردر
+  herName:      '',                  // الاسم اللي بيتكتب على التذكرة — بيتحدد لكل أوردر (ويتغير من الفورم كمان)
+  occasionDate: '',                  // تاريخ الليلة YYYY-MM-DD — بيتحدد لكل أوردر
   filmTitle:    'A Little Love, Forever',
   closingLine:  'A Little Love, Forever.',
-  signature:    'من آدم',
+  signature:    '',                  // مثال: «من ...» — بيتحدد لكل أوردر
   venue:        'سينما لوفورا',
+  hall:         '',                  // رقم أو اسم القاعة — بيتحدد لكل أوردر
+  showtime:     '',                  // مثال: «٨:٣٠ مساءً» — بيتحدد لكل أوردر
   ticketNo:     'NO. 0042',
   seatLabel:    'A-7',
   videoUrl:     'placeholder.mp4',  // ← حط فيديوكم هنا بنفس المسار
   poster1:      { title: 'الليلة', sub: 'عرض خاص' },
   poster2:      { title: 'مقعدين',  sub: 'فيلم واحد' }
 };
+
+/* أي حقل فاضي بيتشال الجزء بتاعه بدل ما يطلع فراغ في التصميم */
+const HALL_TXT = String(CUSTOMIZATION.hall || '').trim();
+const SHOW_TXT = String(CUSTOMIZATION.showtime || '').trim();
+const SEAT_TXT = String(CUSTOMIZATION.seatLabel || '').trim();
+const NAME_FALLBACK = 'ضيفة';
+function fillOrHide(id, txt){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = txt || '';
+  el.style.display = txt ? '' : 'none';
+}
 
 /* ===================== أدوات مساعدة ===================== */
 const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1075,6 +1089,7 @@ function hint(msg, ms=2400){
   hintTimer = setTimeout(()=>hintEl.classList.remove('show'), ms);
 }
 const fmtDate = (()=>{
+  if(!String(CUSTOMIZATION.occasionDate || '').trim()) return '';
   try {
     return new Intl.DateTimeFormat('ar-EG', {day:'numeric', month:'long', year:'numeric'})
       .format(new Date(CUSTOMIZATION.occasionDate + 'T20:00:00'));
@@ -1145,7 +1160,7 @@ function showEnding(){
   filmSoundEl.hidden = true;
   ending.classList.add('on');
   document.getElementById('endingLine').textContent = CUSTOMIZATION.closingLine;
-  document.getElementById('endingSig').textContent = CUSTOMIZATION.signature;
+  fillOrHide('endingSig', CUSTOMIZATION.signature);
   Sound.blip(523.25, 1.2, 'sine', 0.16);
   setTimeout(()=>Sound.blip(659.25, 1.4, 'sine', 0.13), 160);
   setTimeout(()=>Sound.blip(783.99, 1.8, 'sine', 0.10), 340);
@@ -1387,8 +1402,10 @@ soundBtn.addEventListener('click', ()=>{
   if(!film.paused) filmSoundEl.hidden = Sound.on;
 });
 
-document.getElementById('dateNote').textContent = 'التاريخ على التذكرة: ' + fmtDate;
-document.getElementById('nameInput').value = CUSTOMIZATION.herName;
+document.getElementById('dateNote').textContent = fmtDate ? ('التاريخ على التذكرة: ' + fmtDate) : '';
+document.getElementById('dateNote').style.display = fmtDate ? '' : 'none';
+document.getElementById('nameInput').value = CUSTOMIZATION.herName || '';
+document.getElementById('nameInput').placeholder = 'اكتبي اسمك';
 document.getElementById('charName').value = '';
 
 /* --- شخصية جديدة --- */
@@ -1407,12 +1424,18 @@ let ticketStep = 0, ticketBought = false;
 document.getElementById('ticketBtn').addEventListener('click', ()=>{
   if(ticketStep === 0){
     const typed = (document.getElementById('nameInput').value || '').trim();
-    const name = typed || CUSTOMIZATION.herName;
-    document.getElementById('tName').textContent = name;
-    document.getElementById('tDate').textContent = fmtDate;
-    document.getElementById('tHead').textContent = CUSTOMIZATION.venue;
-    document.getElementById('tNo').textContent = CUSTOMIZATION.ticketNo;
-    document.getElementById('tSeat').textContent = CUSTOMIZATION.seatLabel;
+    const name = typed || CUSTOMIZATION.herName || NAME_FALLBACK;
+    fillOrHide('tName', name);
+    fillOrHide('tDate', fmtDate);
+    fillOrHide('tHead', CUSTOMIZATION.venue);
+    fillOrHide('tNo', CUSTOMIZATION.ticketNo);
+    fillOrHide('tSeat', SEAT_TXT);
+    fillOrHide('tHall', HALL_TXT);
+    fillOrHide('tShowRow', SHOW_TXT);
+    const seatRow = document.getElementById('tSeatRow');
+    if(seatRow) seatRow.style.display = SEAT_TXT ? '' : 'none';
+    const hallRow = document.getElementById('tHallRow');
+    if(hallRow) hallRow.style.display = HALL_TXT ? '' : 'none';
     document.getElementById('ticketCard').classList.add('in');
     ticketStep = 1;
     document.getElementById('ticketBtn').textContent = 'كمّلي';
